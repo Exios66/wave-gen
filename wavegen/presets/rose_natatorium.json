@@ -63,5 +63,8 @@
     "pink_wash": {
       "strength": 0.4
     }
+  },
+  "room": {
+    "wall_wainscot": 0.0
   }
 }

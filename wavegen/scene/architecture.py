@@ -128,9 +128,13 @@ def build(cfg: dict) -> dict:
                              room["grout_width"],
                              room["alcove_wainscot"],
                              pal["tile_jitter"]),
+        "wall": (M.wainscot("WallTile", pal["tile"], pal["grout"], pal["plaster"], room["tile_size"],
+                             room["grout_width"], room["wall_wainscot"], pal["tile_jitter"])
+                 if room.get("wall_wainscot", 0.0) > 0 else None),
         "sconce": M.emission("Sconce", pal["warm_light"], 30.0),
         "halo": M.halo("SconceHalo", pal["warm_light"], cfg["lights"].get("halo_strength", 4.0)),
     }
+    mats["wall"] = mats["wall"] or mats["plaster"]
 
     ca = pool.get("caustics")
     if ca and ca["strength"] > 0:
@@ -168,10 +172,10 @@ def build(cfg: dict) -> dict:
 
     # ---- walls --------------------------------------------------------------
     walls = {
-        "back": box("Wall.back", (x0 - T, Y1, 0), (x1 + T, Y1 + T, H), col, mats["plaster"]),
-        "left": box("Wall.left", (x0 - T, Y0, 0), (x0, Y1, H), col, mats["plaster"]),
-        "right": box("Wall.right", (x1, Y0, 0), (x1 + T, Y1, H), col, mats["plaster"]),
-        "front": box("Wall.front", (x0 - T, Y0 - T, 0), (x1 + T, Y0, H), col, mats["plaster"]),
+        "back": box("Wall.back", (x0 - T, Y1, 0), (x1 + T, Y1 + T, H), col, mats["wall"]),
+        "left": box("Wall.left", (x0 - T, Y0, 0), (x0, Y1, H), col, mats["wall"]),
+        "right": box("Wall.right", (x1, Y0, 0), (x1 + T, Y1, H), col, mats["wall"]),
+        "front": box("Wall.front", (x0 - T, Y0 - T, 0), (x1 + T, Y0, H), col, mats["wall"]),
     }
     lights = []
     sw, sd = room["arch_surround"]["width"], room["arch_surround"]["depth"]
@@ -326,6 +330,7 @@ def build(cfg: dict) -> dict:
     cove.size = (x1 - ins) - (x0 + ins) - 0.2
     cove.size_y = (Y1 - ins) - (Y0 + ins + 1.0) - 0.2
     cove.energy = cfg["lights"]["cove_power"]
+    cove.spread = math.radians(cfg["lights"].get("cove_spread", 180.0))
     cove.color = pal["cool_light"]
     co = bpy.data.objects.new("CoveLight", cove)
     co.location = (0, (Y0 + ins + 1.0 + Y1 - ins) / 2, H + steps * sh - 0.02)
@@ -351,7 +356,7 @@ def build(cfg: dict) -> dict:
     if room["column"]:
         pr = room["pier"]
         (px, py), pw, pd = pr["xy"], pr["width"], pr["depth"]
-        pier = _prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["plaster"])
+        pier = _prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["wall"])
         pier.location = (px, py, 0.0)
         for name, z, grow, hh in (("base", 0.0, 0.1, 0.22), ("cap", H - 0.5, 0.14, 0.3)):
             ring = _prism(f"Pier.{name}", _pier_outline(pw + 2 * grow, pd + grow), z, z + hh, col, mats["plaster"])

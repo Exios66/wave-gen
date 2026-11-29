@@ -28,7 +28,7 @@ Catenary nave: Gaudi's poolroom. Hanging-chain arches, tree columns branching in
 
 - Builds on `poolrooms` (lineage: catenary_nave -> poolrooms)
 - Tags: nature, biomimicry, day, warm, teal
-- Changes: palette (14), room (4), nature (4), post (1)
+- Changes: palette (14), room (5), nature (4), post (1)
 
 ## lavender_hall
 
@@ -38,7 +38,7 @@ Lavender hall: a tall violet room with one very wide back arch, matched to the W
 
 - Builds on `poolrooms` (lineage: lavender_hall -> poolrooms)
 - Tags: purple, day, tall
-- Changes: palette (9), room (3), post (1)
+- Changes: palette (9), room (4), post (1)
 
 ## lotus_court
 
@@ -48,7 +48,7 @@ Lotus court: the dusk room as a water garden. Lily pads drift in clusters with p
 
 - Builds on `poolrooms_dusk` (lineage: lotus_court -> poolrooms_dusk -> poolrooms)
 - Tags: nature, dusk, pink, water-garden
-- Changes: palette (2), room (1), nature (7)
+- Changes: palette (2), room (2), nature (7)
 
 ## lotus_court_doorway
 
@@ -68,7 +68,7 @@ Moonlit conservatory: the night room under an open canopy. Pale moonbeams slant 
 
 - Builds on `poolrooms_night` (lineage: moonlit_conservatory -> poolrooms_night -> poolrooms)
 - Tags: nature, night, blue, moon
-- Changes: palette (1), nature (9), atmosphere (1)
+- Changes: palette (1), nature (9), atmosphere (1), room (1)
 
 ## moonlit_conservatory_doorway
 
@@ -88,7 +88,7 @@ Palm solarium: an ivory greenhouse. Sun shafts slant through a leaf canopy into 
 
 - Builds on `poolrooms` (lineage: palm_solarium -> poolrooms)
 - Tags: nature, day, green, sun
-- Changes: palette (9), nature (11), atmosphere (1), post (1)
+- Changes: palette (9), nature (11), atmosphere (1), post (1), room (1)
 
 ## palm_solarium_doorway
 
@@ -137,4 +137,4 @@ Rose natatorium: blush plaster, cream tile, peach lamps and lilac water; the pin
 
 - Builds on `poolrooms` (lineage: rose_natatorium -> poolrooms)
 - Tags: pink, day, warm
-- Changes: palette (10), post (1)
+- Changes: palette (10), post (1), room (1)

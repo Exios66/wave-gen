@@ -21,7 +21,8 @@
     ]
   },
   "room": {
-    "floor_pattern": "hex"
+    "floor_pattern": "hex",
+    "wall_wainscot": 0.0
   },
   "nature": {
     "plants": {
