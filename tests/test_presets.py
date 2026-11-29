@@ -129,3 +129,13 @@ def test_the_nature_rooms_keep_the_house_view_and_their_doorway_twins_look_down(
         twin.pop("camera"), cfg.pop("camera")
         assert twin.pop("name") == f"{room}_doorway" and cfg.pop("name") == room
         assert twin == cfg, f"{room}_doorway changes only the camera"
+
+
+def test_only_the_poolrooms_family_tiles_its_lower_walls():
+    """The tiled wainscot came out of the poolrooms look-match; themed rooms keep their plaster walls."""
+    from wavegen import config
+    for name in ("poolrooms", "poolrooms_dusk", "poolrooms_night"):
+        assert config.load(name)["room"]["wall_wainscot"] > 0, name
+    for name in ("catenary_nave", "lavender_hall", "palm_solarium", "rose_natatorium",
+                 "lotus_court", "moonlit_conservatory"):
+        assert config.load(name)["room"]["wall_wainscot"] == 0, name

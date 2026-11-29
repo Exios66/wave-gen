@@ -165,7 +165,8 @@
     },
     "ceiling_tray": {
       "inset": 0.6
-    }
+    },
+    "wall_wainscot": 1.8
   },
   "computer": {
     "tilt": 4.0

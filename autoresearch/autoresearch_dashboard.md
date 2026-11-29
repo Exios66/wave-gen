@@ -22,3 +22,17 @@ Baseline components: palette 0.8432, histogram 0.6738, layout 0.8074, detail 0.9
 | 14 | discard | 0.8233 | -0.0235 | lights.cove_power 4400 -> 3800 (-0.024: everything darkens) |
 | 15 | discard | 0.8470 | +0.0002 | lights.alcove_fill 220 -> 300 (+0.0002: palette/layout up, brightness down) |
 | 16 | discard | 0.8456 | -0.0012 | lights.alcove_fill 300 + exposure -2.25 (-0.0012: palette falls back) |
+
+## Round 2
+
+Palette is now averaged over 8 k-means seeds. Under it, the same preset re-baselines at **0.8410** (palette 0.8199, histogram 0.6747, layout 0.8074, detail 0.9622, brightness 0.9826, contrast 0.9704). Δ is measured against 0.8410.
+
+| # | status | score | Δ vs best | change |
+|---|---|---|---|---|
+| 17 | discard | 0.8475 | +0.0065 | room.wall_wainscot 1.4 (superseded by 1.8) |
+| 18 | discard | 0.8466 | +0.0056 | room.wall_wainscot 2.4 |
+| 19 | discard | 0.8286 | -0.0124 | room.wall_wainscot 9, fully tiled walls (histogram falls to 0.61) |
+| 20 | discard | 0.8451 | +0.0041 | room.wall_wainscot 1.0 |
+| 21 | **keep** | 0.8479 | +0.0069 | room.wall_wainscot 1.8: tiled lower walls and pier (palette +0.012, detail +0.020) |
+
+Best so far: **0.8479**.
