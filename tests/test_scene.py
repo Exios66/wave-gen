@@ -899,3 +899,15 @@ def test_a_bad_config_is_refused_before_the_open_scene_is_touched(bad, why):
     with pytest.raises(ValueError, match=why):
         build_scene(config.load("poolrooms", sets))
     assert "Keep" in bpy.data.objects                            # nothing was reset
+
+
+def test_walls_and_pier_take_a_tiled_wainscot_when_asked():
+    """The reference's biggest colour is white tile in cool shade; plaster walls can't make it."""
+    build_scene(config.load("poolrooms", ["room.wall_wainscot=1.4"]))
+    for name in ("Wall.back", "Wall.left", "Wall.right", "Wall.front", "Pier"):
+        assert bpy.data.objects[name].data.materials[0].name == "WallTile", name
+
+
+def test_walls_stay_plaster_without_a_wainscot():
+    build_scene(config.load("poolrooms", ["room.wall_wainscot=0"]))
+    assert bpy.data.objects["Wall.right"].data.materials[0].name == "Plaster"

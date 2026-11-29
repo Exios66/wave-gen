@@ -90,6 +90,7 @@ DEFAULTS: dict = {
         "alcove_depth": 3.2,
         "alcove_tile_size": None,   # None = same as tile_size; the clip's alcove tiles are larger
         "alcove_wainscot": 2.4,     # alcove walls: tile below this height, plaster above
+        "wall_wainscot": 0.0,       # room walls and pier: tile below this height; 0 = plain plaster
         "arch_corner_radius": None,  # None = round-topped arches; a radius gives flat tops with rounded corners
         "catenary": None,                  # None = as above; a ratio = Gaudi hanging-chain arches rising ratio x width
         "floor_pattern": "square",         # square | hex (a honeycomb floor, floor_tile_size flat-to-flat)
