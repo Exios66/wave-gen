@@ -27,6 +27,7 @@ from wavegen.analyze import _palette  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 EVAL_SETS = ["render.resolution=[480,270]", "render.percentage=100", "render.samples=24"]
+PALETTE_SEEDS = range(8)      # k-means seeds averaged: one seed alone swings palette by ~0.016
 WEIGHTS = {"palette": 0.25, "histogram": 0.20, "layout": 0.20, "detail": 0.15,
            "brightness": 0.10, "contrast": 0.10}
 
@@ -94,7 +95,8 @@ def components(render: np.ndarray, ref: np.ndarray) -> dict:
     ref = crop_dark_border(ref)
     a, b = _resize(render, 480, 270), _resize(ref, 480, 270)
     la, lb = lookdev._luma(a), lookdev._luma(b)
-    pd = lookdev.palette_distance(_palette(a), _palette(b))
+    palette = float(np.mean([max(0.0, 1 - lookdev.palette_distance(_palette(a, seed=s), _palette(b, seed=s)) / 0.5)
+                             for s in PALETTE_SEEDS]))
     ga, gb = _grid(la), _grid(lb)
     if ga.std() > 1e-6 and gb.std() > 1e-6:
         corr = float(np.corrcoef(ga, gb)[0, 1])
@@ -102,7 +104,7 @@ def components(render: np.ndarray, ref: np.ndarray) -> dict:
         corr = 1.0 if np.allclose(ga, gb, atol=1e-6) else 0.0
     ea, eb = _edge_density(la), _edge_density(lb)
     return {
-        "palette": max(0.0, 1 - pd / 0.5),
+        "palette": palette,
         "histogram": float(np.minimum(_hist(a), _hist(b)).sum()),
         "layout": max(0.0, corr),
         "detail": max(0.0, 1 - abs(np.log((ea + 1e-6) / (eb + 1e-6))) / np.log(3)),
