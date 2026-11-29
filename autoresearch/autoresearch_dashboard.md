@@ -36,5 +36,16 @@ Palette is now averaged over 8 k-means seeds. Under it, the same preset re-basel
 | 21 | **keep** | 0.8479 | +0.0069 | room.wall_wainscot 1.8: tiled lower walls and pier (palette +0.012, detail +0.020) |
 | 22 | discard | 0.7502 | -0.0977 | lights.cove_spread 120: the recessed tray blocks a narrowed cove and the whole room darkens |
 | 23 | discard | 0.6897 | -0.1582 | lights.cove_spread 80: darker still |
+| 24 | discard | 0.8103 | -0.0376 | lights.cove_spread 160 (layout 0.72): any narrowing takes the cove off the walls |
+| 25 | discard | 0.7573 | -0.0906 | lights.cove_spread 120 + cove_power 6200: more power cannot restore the layout |
 
-Best so far: **0.8479**. Paused after iteration 23. Next, untried: cove_spread 160, and a narrower spread with more cove power to hold brightness; then the ceiling fixture.
+| 26 | discard | 0.8464 | -0.0015 | ceiling fixture disc only: the tray top is above the frame, so the disc is never seen |
+| 27 | discard | 0.8491 | +0.0012 | fixture + glow 400 W (below min delta; detail -0.019) |
+| 28 | discard | 0.8422 | -0.0057 | fixture + glow 900 W (layout 0.825, but too bright) |
+| 29 | discard | 0.8179 | -0.0300 | fixture + glow 1600 W |
+| 30 | discard | 0.8404 | -0.0075 | glow 900 W + cove_power 3700 |
+| 31 | discard | 0.8345 | -0.0134 | glow 1600 W + cove_power 3000 |
+| 32 | discard | 0.8469 | -0.0010 | glow 900 W + exposure -2.26 |
+| 33 | discard | 0.8470 | -0.0009 | glow 900 W + exposure -2.32 |
+
+Stopped by the plateau rule: 12 discards in a row (22–33). Round 2 result: **0.8410 → 0.8479 (+0.0069)**, from the tiled wainscot. The ceiling-fixture code was not kept, since the fixture is out of frame at the house camera.
