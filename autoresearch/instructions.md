@@ -72,7 +72,7 @@ SCORE is a weighted mean of six 0..1 components. Each component is averaged over
 | brightness | 0.10 | mean luma |
 | contrast | 0.10 | luma spread |
 
-- Baseline: see the config line in `autoresearch.jsonl`.
+- Baseline: the latest `rebaseline` line in `autoresearch.jsonl` governs keep/discard (the `config` line holds the original launch baseline). Round 2 started at 0.8410.
 - **Min delta: 0.003.** The eval is deterministic, so anything smaller is too slight to matter visually.
 
 ## Guards (discard on any failure, status `guard_fail`)
