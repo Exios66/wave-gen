@@ -163,6 +163,7 @@ DEFAULTS: dict = {
         # starts and ends as fractions of the room's depth
         "downlights": {"count": 0, "radius": 0.06, "strength": 25.0, "span": [0.3, 0.9]},
         "cove_power": 2200.0,
+        "cove_spread": 180.0,        # degrees; narrower aims the cove down at the pool and off the side walls
         "accent_power": 2400.0,
         "accent_size": 4.5,
         "accent_location": [-3.4, -0.2, 1.9],

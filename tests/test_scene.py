@@ -911,3 +911,11 @@ def test_walls_and_pier_take_a_tiled_wainscot_when_asked():
 def test_walls_stay_plaster_without_a_wainscot():
     build_scene(config.load("poolrooms", ["room.wall_wainscot=0"]))
     assert bpy.data.objects["Wall.right"].data.materials[0].name == "Plaster"
+
+
+def test_cove_spread_narrows_the_ceiling_light_off_the_side_walls():
+    """The references leave the side wall in shade; a full 180-degree cove washes it evenly."""
+    build_scene(config.load("poolrooms", ["lights.cove_spread=70"]))
+    assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(70))
+    build_scene(config.load("poolrooms", []))
+    assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(180))

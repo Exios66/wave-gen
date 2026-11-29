@@ -330,6 +330,7 @@ def build(cfg: dict) -> dict:
     cove.size = (x1 - ins) - (x0 + ins) - 0.2
     cove.size_y = (Y1 - ins) - (Y0 + ins + 1.0) - 0.2
     cove.energy = cfg["lights"]["cove_power"]
+    cove.spread = math.radians(cfg["lights"].get("cove_spread", 180.0))
     cove.color = pal["cool_light"]
     co = bpy.data.objects.new("CoveLight", cove)
     co.location = (0, (Y0 + ins + 1.0 + Y1 - ins) / 2, H + steps * sh - 0.02)

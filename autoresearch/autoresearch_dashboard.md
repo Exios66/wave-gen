@@ -34,5 +34,7 @@ Palette is now averaged over 8 k-means seeds. Under it, the same preset re-basel
 | 19 | discard | 0.8286 | -0.0124 | room.wall_wainscot 9, fully tiled walls (histogram falls to 0.61) |
 | 20 | discard | 0.8451 | +0.0041 | room.wall_wainscot 1.0 |
 | 21 | **keep** | 0.8479 | +0.0069 | room.wall_wainscot 1.8: tiled lower walls and pier (palette +0.012, detail +0.020) |
+| 22 | discard | 0.7502 | -0.0977 | lights.cove_spread 120: the recessed tray blocks a narrowed cove and the whole room darkens |
+| 23 | discard | 0.6897 | -0.1582 | lights.cove_spread 80: darker still |
 
-Best so far: **0.8479**.
+Best so far: **0.8479**. Paused after iteration 23. Next, untried: cove_spread 160, and a narrower spread with more cove power to hold brightness; then the ceiling fixture.
