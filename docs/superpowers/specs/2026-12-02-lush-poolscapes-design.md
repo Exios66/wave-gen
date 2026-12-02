@@ -32,6 +32,7 @@ The owner picked three rooms:
 ## Non-goals
 
 - New audio code. Rooms may set existing `audio.*` values (chords, reverb, tempo) in their preset.
+- The retro computer and ad work (its own design doc, next).
 - Doorway twins of the new rooms. Easy to add later as three-key presets.
 - An AI judge that scores renders. Rejected: it costs money per check and gives a different answer
   each run, which breaks the loop's deterministic 0.003 minimum delta.
@@ -259,6 +260,13 @@ against its mood board.
 
 - The three rooms, and Deshojo maples for the onsen.
 - Pilot first, assets in the repo, mood-board scoring on the existing scorer.
+- **The beige CRT and desk stay in all three rooms**, as in every existing preset. The room presets
+  inherit `computer.*` and `desk.*` unchanged; the loop's guard that keeps the CRT in frame applies.
+- **Retro computer and ad aesthetics are a separate project**, designed after this one is approved:
+  a compact late-80s all-in-one design, dithered black-and-white screens, posters and print ads in
+  the rooms, the CRT playing an invented commercial, and the video styled as a vintage TV spot or
+  catalog shoot. It is era-inspired and generic: no real brand's logo, names, slogans or ads, as
+  with today's no-logo computer.
 
 ## Builder's calls (made while writing this; the owner can overturn any)
 
