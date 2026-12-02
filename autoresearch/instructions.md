@@ -6,7 +6,7 @@ You are tuning how a wave-gen scene looks, one change at a time. Keep a change o
 
 wave-gen builds a Blender scene from a config dict: `wavegen/config.py` `DEFAULTS` with a preset JSON deep-merged on top. It renders that scene with Cycles and grades it with ffmpeg (`post.*`). `autoresearch/eval.py`:
 
-1. Renders one still of the target preset at 480x270 with 24 samples and a fixed seed, so it is deterministic.
+1. Renders one still of the target preset at 480x270 with 24 samples and a fixed seed. Repeat runs are close but not bit-identical: on CPU, scores of the same preset vary by up to about 0.001 (measured 2026-12-02: 0.8472–0.8480 over four runs).
 2. Applies the same post grade the video gets.
 3. Scores the graded still against every reference frame of the target and averages the results.
 
@@ -73,7 +73,7 @@ SCORE is a weighted mean of six 0..1 components. Each component is averaged over
 | contrast | 0.10 | luma spread |
 
 - Baseline: the latest `rebaseline` line in `autoresearch.jsonl` governs keep/discard (the `config` line holds the original launch baseline). Round 2 started at 0.8410.
-- **Min delta: 0.003.** The eval is deterministic, so anything smaller is too slight to matter visually.
+- **Min delta: 0.003.** That is about three times the run-to-run noise (~0.001), and anything smaller is too slight to matter visually.
 
 ## Guards (discard on any failure, status `guard_fail`)
 
@@ -107,9 +107,29 @@ SCORE is a weighted mean of six 0..1 components. Each component is averaged over
 - Change several unrelated levers at once: you lose which one helped.
 - Push. The owner reviews and pushes.
 
+## Round 3: any room, any device
+
+Round 3 lets the loop tune rooms that have no reference clip. Everything above still holds unless this section says otherwise.
+
+**Targets have a kind.** `autoresearch/targets.json` entries may set `"kind"` and `"weights"`:
+
+- `"reference"` (the default) scores against frames of a reference video with the weights above, after cropping a dark TV bezel.
+- `"moodboard"` scores against 3–5 photos of the mood the room should have, used whole (no crop). The default weights are palette 0.35, histogram 0.25, layout **0**, detail 0.10, brightness 0.15, contrast 0.15. Layout is 0 because a photo is never framed like our camera, so where light and dark sit tells nothing. A target may set its own `weights`; they must name all six components and sum to 1, or the eval reports a CRASH.
+- Mood boards live in `docs/ref/<target>/` with a `SOURCES.md` giving each image's source, author and licence.
+
+**Guard 5: calm (mood-board targets).** The eval prints `CLIPPED` (share of pixels with luma ≥ 0.98), `CRUSHED` (≤ 0.02) and `CALM: PASS|FAIL`. Both limits are 0.02. A mood-board keep needs `CALM: PASS`. For reference targets the line is advisory. The poolrooms baseline has 0.0000 of each.
+
+**Logs per target.** `poolrooms` keeps `autoresearch/autoresearch.jsonl`, `autoresearch_dashboard.md` and `report.md`. Every other target logs in `autoresearch/<target>/`: `autoresearch.jsonl`, `dashboard.md`, `report.md`. Write the dashboard with `.venv/bin/python autoresearch/dashboard.py --target <target>`, never by hand.
+
+**Devices.** Every `rebaseline` and `iteration` line records `"device"`, copied from the eval's `DEVICE:` line (`CPU`, `GPU`, `AUTO`, or `GPU:L4` on Modal). CPU and GPU renders differ slightly, so a score is compared only with the latest baseline or keep **on the same device**. When you change device, log a fresh `rebaseline` on the new one first. Lines from rounds 1–2 have no device; the dashboard groups them as `unrecorded`.
+
+**Cloud GPUs.** `.venv/bin/python autoresearch/eval.py --target <target> --remote modal` renders the eval still on a Modal L4 (`--gpu` for another) and scores it locally. It needs `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`; without them it stops with a message naming them. An eval still costs seconds of GPU time and needs no permission. Anything estimated over 5 GPU-minutes (a full video, a catalog of thumbnails) needs the owner's OK before you pass `--yes`.
+
+**What the loop edits.** Still only the target's preset. New scene features for a room are built and tested before its loop starts, not by the loop.
+
 ## Resuming
 
-If you lose context, read `autoresearch/autoresearch.jsonl` (the config header plus every iteration) and `autoresearch/autoresearch_dashboard.md`. Continue from the last iteration number.
+If you lose context, read the target's `autoresearch.jsonl` (the config header plus every iteration) and its dashboard (paths under Round 3). Continue from the last iteration number.
 
 ## Final report
 
