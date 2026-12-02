@@ -139,3 +139,32 @@ def test_only_the_poolrooms_family_tiles_its_lower_walls():
     for name in ("catenary_nave", "lavender_hall", "palm_solarium", "rose_natatorium",
                  "lotus_court", "moonlit_conservatory"):
         assert config.load(name)["room"]["wall_wainscot"] == 0, name
+
+
+# ---------- values of the wrong type are refused at load time ----------
+
+def test_a_wrongly_typed_override_is_refused():
+    with pytest.raises(ValueError, match=r"lights\.cove_power: 'abc', expected a number"):
+        config.load("poolrooms", ["lights.cove_power=abc"])
+
+
+def test_null_for_a_number_is_refused_with_its_full_path(tmp_path):
+    p = _write(tmp_path, "bad", {"extends": "poolrooms", "room": {"wall_wainscot": None}})
+    with pytest.raises(ValueError, match=r"room\.wall_wainscot: null, expected a number"):
+        config.load(str(p))
+
+
+def test_a_bool_is_not_a_number_and_an_int_is():
+    with pytest.raises(ValueError, match="expected a number"):
+        config.load("poolrooms", ["lights.cove_spread=true"])
+    assert config.load("poolrooms", ["lights.cove_spread=120"])["lights"]["cove_spread"] == 120
+
+
+def test_optional_and_either_type_keys_accept_their_forms():
+    assert config.load("poolrooms", ["camera.focus_on=4.5"])["camera"]["focus_on"] == 4.5
+    assert config.load("poolrooms", ["room.catenary=0.8"])["room"]["catenary"] == 0.8
+
+
+def test_a_section_replaced_by_a_number_is_refused():
+    with pytest.raises(ValueError, match=r"room\.bay: 3, expected an object"):
+        config.load("poolrooms", ["room.bay=3"])

@@ -379,6 +379,38 @@ def unknown_keys(over: dict, base: dict, path: str = "") -> list[str]:
     return bad
 
 
+ANY_TYPE = {"camera.focus_on"}     # computer | target | a distance in m
+
+
+def _kind(v) -> str:
+    if isinstance(v, bool):
+        return "true or false"
+    if isinstance(v, (int, float)):
+        return "a number"
+    return {str: "text", list: "a list", dict: "an object"}.get(type(v), type(v).__name__)
+
+
+def _show(v) -> str:
+    return repr(v) if isinstance(v, str) else json.dumps(v)
+
+
+def type_errors(cfg: dict, base: dict, path: str = "") -> list[str]:
+    """``"key: value, expected <kind>"`` for each value in ``cfg`` whose type differs from its
+    default in ``base``. A default of None is optional and takes anything; ints and floats are
+    both numbers, but a bool is not; list items are not checked."""
+    bad = []
+    for k, default in base.items():
+        p = f"{path}{k}"
+        if k not in cfg or default is None or p in ANY_TYPE:
+            continue
+        v, want = cfg[k], _kind(default)
+        if _kind(v) != want:
+            bad.append(f"{p}: {_show(v)}, expected {want}")
+        elif isinstance(default, dict):
+            bad += type_errors(v, default, p + ".")
+    return bad
+
+
 def _strip_notes(node):
     if isinstance(node, dict):
         return {k: _strip_notes(v) for k, v in node.items() if not str(k).startswith("_")}
@@ -412,6 +444,9 @@ def load(preset: str | None = None, overrides: list[str] | None = None) -> dict:
         cfg["name"] = leaf.get("name", leaf_path.stem)
     for item in overrides or []:
         set_dotted(cfg, item)
+    bad = type_errors(cfg, DEFAULTS)
+    if bad:
+        raise ValueError(f"config values of the wrong type: {'; '.join(bad)}")
     return cfg
 
 
