@@ -8,7 +8,7 @@ from pathlib import Path
 def build_scene(cfg: dict, blend_path: str | Path | None = None) -> dict:
     import bpy
 
-    from . import architecture, atmosphere, camera, nature, props, render, screensaver
+    from . import architecture, atmosphere, camera, nature, props, render, scenery, screensaver
 
     from .. import layout
     layout.check(cfg)                            # a bad layout is refused before the open scene is reset
@@ -26,6 +26,7 @@ def build_scene(cfg: dict, blend_path: str | Path | None = None) -> dict:
     render.configure(cfg)
     arch = architecture.build(cfg)
     pr = props.build(cfg, emblem_images)
+    scenery.build(cfg)                           # before nature, so the sunbeams skip lantern glow too
     atmosphere.build(cfg, arch["bounds"])
     nature.build(cfg, arch["bounds"])
     focus = pr.get("icon") or pr.get("screen")

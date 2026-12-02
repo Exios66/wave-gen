@@ -254,7 +254,7 @@ def _mottle(nt, color, scale, lo, hi, detail=4.0):
 def stone(name, color, roughness=0.75, scale=1.2):
     """Weathered granite: mottled in world space, with a fine pitted bump."""
     mat, nt, out = _new(name)
-    col, noise = _mottle(nt, color, scale, 0.72, 1.12, detail=6.0)
+    col, noise = _mottle(nt, color, scale * 2.5, 0.5, 1.15, detail=8.0)
     p = principled(nt, color, roughness)
     nt.links.new(col, p.inputs["Base Color"])
     fine = nt.nodes.new("ShaderNodeTexNoise")
@@ -262,8 +262,8 @@ def stone(name, color, roughness=0.75, scale=1.2):
     fine.inputs["Detail"].default_value = 8.0
     nt.links.new(noise.inputs["Vector"].links[0].from_socket, fine.inputs["Vector"])
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.4
-    bump.inputs["Distance"].default_value = 0.004
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.006
     nt.links.new(_math(nt, "ADD", noise.outputs["Fac"], fine.outputs["Fac"]), bump.inputs["Height"])
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     nt.links.new(p.outputs[0], out.inputs["Surface"])
