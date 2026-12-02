@@ -73,6 +73,10 @@ DEFAULTS: dict = {
         "planter": [0.93, 0.9, 0.86],
         "column": None,                         # tree columns; None = plaster
         "lily_pad": [0.11, 0.3, 0.09],
+        "stone": [0.50, 0.48, 0.44],            # lanterns, basins, boulders
+        "moss": [0.16, 0.28, 0.07],
+        "maple_leaf": [0.80, 0.05, 0.03],       # Deshojo scarlet
+        "canopy_leaf": None,                    # the skylight's leaf canopy; None = leaf
         "lily_flower": [1.0, 0.72, 0.86],
         "icon": [[1.0, 0.45, 0.65], [1.0, 0.85, 0.35], [0.45, 1.0, 0.65],
                  [0.40, 0.75, 1.0], [0.75, 0.50, 1.0], [1.0, 0.60, 0.40]],
@@ -94,6 +98,9 @@ DEFAULTS: dict = {
         "arch_corner_radius": None,  # None = round-topped arches; a radius gives flat tops with rounded corners
         "catenary": None,                  # None = as above; a ratio = Gaudi hanging-chain arches rising ratio x width
         "floor_pattern": "square",         # square | hex (a honeycomb floor, floor_tile_size flat-to-flat)
+        "ceiling": "tray",                 # tray | open (a courtyard: no roof, sky and sun light the room)
+        # moss on the floor, coping and wall bases; coverage 0 = none, scale = patch size (larger = finer)
+        "moss": {"coverage": 0.0, "scale": 0.6},
         "arch_surround": {"width": 0.22, "depth": 0.12},   # moulded reveal around each arch
         # a second, smaller arch set inside one back alcove: {"arch": index into back_arches,
         # "inset": m narrower per side, "drop": m lower, "depth": m behind the wall, "thickness": m, "color": optional plaster colour}
@@ -203,6 +210,19 @@ DEFAULTS: dict = {
             "branches": 4,              # limbs from the trunk; each forks once more toward the ceiling
             "spread": 1.5,              # how far the branch tips reach from the trunk (m)
         },
+        # broadleaf trees standing in the room: [x, y, height] per spot. Leaves can fall onto the
+        # pool (count per loop-long cycle set, period in seconds) and float on it.
+        "trees": {
+            "enabled": False,
+            "kind": "maple",            # maple (Acer palmatum 'Deshojo': palette.maple_leaf)
+            "spots": [[7.0, 11.0, 4.5]],
+            "spread": 2.4,              # crown radius (m)
+            "leaves": 1400,             # per tree
+            "sway": 0.012,              # radians
+            "sway_period": 11.0,
+            "falling": {"count": 0, "period": 12.0},
+            "floating": {"count": 0},
+        },
         # water lilies drifting in loose clusters on the pool
         "lily_pads": {
             "enabled": False,
@@ -220,6 +240,7 @@ DEFAULTS: dict = {
         "dust_size": [0.002, 0.006],
         "dust_strength": [1.0, 3.0],
         "dust_speed": 0.06,
+        "steam": {"density": 0.0, "height": 0.9},   # a swirl of steam over the water; 0 = none
     },
     "camera": {
         "location": [-0.5, -1.02, 1.05],
@@ -273,6 +294,9 @@ DEFAULTS: dict = {
         "crt_on_tv": False,           # re-photograph look (moire/scan + bezel)
         "crf": 16,
     },
+    # stonework built in code; each item {"kind": toro_lantern | stone_basin | boulder,
+    # "at": [x, y, z], "yaw": degrees (optional), "height": m}
+    "scenery": {"objects": []},
 }
 
 

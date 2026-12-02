@@ -52,6 +52,41 @@ def check_tree_columns(cfg: dict) -> None:
         check_spot(cfg, f"tree column {i}", x, y, tc["trunk_radius"] * 1.35)    # the flared foot
 
 
+# footprint radius per metre of height, for the pool and wall checks
+SCENERY_KINDS = {"toro_lantern": 0.22, "stone_basin": 0.9, "boulder": 0.75}
+SCENERY_KEYS = {"kind", "at", "yaw", "height"}
+TREE_KINDS = ("maple",)
+TRUNK_RADIUS = 0.2                 # a maple's trunk with its flared foot
+
+
+def check_scenery(cfg: dict) -> None:
+    """Refuse a scenery item that names an unknown kind or key, lacks one it needs, or stands
+    in the pool or through a wall."""
+    for i, item in enumerate((cfg.get("scenery") or {}).get("objects") or []):
+        if not isinstance(item, dict):
+            raise ValueError(f"scenery item {i} must be an object like {{\"kind\": \"boulder\", \"at\": [x, y, z], \"height\": m}}")
+        extra = sorted(set(item) - SCENERY_KEYS)
+        if extra:
+            raise ValueError(f"scenery item {i} has keys it does not use: {', '.join(extra)} "
+                             f"(have: {', '.join(sorted(SCENERY_KEYS))})")
+        for k in ("kind", "at", "height"):
+            if k not in item:
+                raise ValueError(f"scenery item {i} needs a {k!r}")
+        if item["kind"] not in SCENERY_KINDS:
+            raise ValueError(f"scenery item {i} has unknown kind {item['kind']!r} "
+                             f"(have: {', '.join(SCENERY_KINDS)})")
+        x, y = item["at"][0], item["at"][1]
+        check_spot(cfg, f"scenery item {i} ({item['kind']})", x, y, SCENERY_KINDS[item["kind"]] * item["height"])
+
+
+def check_trees(cfg: dict) -> None:
+    tr = cfg["nature"]["trees"]
+    if tr["kind"] not in TREE_KINDS:
+        raise ValueError(f"unknown tree kind {tr['kind']!r} (have: {', '.join(TREE_KINDS)})")
+    for i, (x, y, _) in enumerate(tr["spots"]):
+        check_spot(cfg, f"tree {i}", x, y, TRUNK_RADIUS)
+
+
 def reach_inside(cfg: dict, x: float, y: float, angle: float, reach: float, margin: float) -> float:
     """How far from (x, y) toward ``angle`` (radians) a branch may reach and still stay
     ``margin`` inside the walls: ``reach``, or less near a wall."""
@@ -100,6 +135,18 @@ def refit_nature(old: dict, new: dict) -> None:
     if tc:
         keep = _refit(old, new, tc["spots"], tc["trunk_radius"] * 1.35)
         tc["spots"] = [tc["spots"][i] for i in keep]
+    tr = (new.get("nature") or {}).get("trees")
+    if tr:
+        keep = _refit(old, new, tr["spots"], TRUNK_RADIUS)
+        tr["spots"] = [tr["spots"][i] for i in keep]
+    sc = (new.get("scenery") or {}).get("objects")
+    if sc:
+        kept = []
+        for item in sc:
+            spot = [list(item["at"])]
+            if _refit(old, new, spot, SCENERY_KINDS.get(item["kind"], 0.5) * item["height"]):
+                kept.append({**item, "at": spot[0]})
+        new["scenery"]["objects"] = kept
 
 
 FLOOR_PATTERNS = ("square", "hex")
@@ -115,3 +162,6 @@ def check(cfg: dict) -> None:
         check_plants(cfg)
     if nat.get("tree_columns", {}).get("enabled"):
         check_tree_columns(cfg)
+    if nat.get("trees", {}).get("enabled"):
+        check_trees(cfg)
+    check_scenery(cfg)

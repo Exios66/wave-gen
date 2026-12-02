@@ -73,3 +73,36 @@ def test_variants_keep_the_tree_columns_on_the_floor():
         layout.check_tree_columns(v)
         kept += len(v["nature"]["tree_columns"]["spots"])
     assert kept > 40 * len(cfg["nature"]["tree_columns"]["spots"]) * 0.7
+
+
+# ---------- scenery and trees ----------
+
+def test_bad_scenery_is_refused_before_building():
+    for item, msg in (({"kind": "pagoda", "at": [0, 0, 0], "height": 1}, "kind"),
+                      ({"kind": "boulder", "at": [0, 0, 0], "height": 1, "colour": 1}, "colour"),
+                      ({"kind": "boulder", "at": [0, 0, 0]}, "height"),
+                      ({"kind": "boulder", "at": [1.0, 10.0, 0], "height": 1}, "pool"),
+                      ({"kind": "boulder", "at": [7.9, 0.0, 0], "height": 1}, "outside")):
+        cfg = _cfg()
+        cfg["scenery"]["objects"] = [item]
+        with pytest.raises(ValueError, match=msg):
+            layout.check(cfg)
+
+
+def test_good_scenery_passes():
+    cfg = _cfg()
+    cfg["scenery"]["objects"] = [{"kind": "toro_lantern", "at": [-4.5, 9.0, 0], "yaw": 20, "height": 1.6},
+                                 {"kind": "boulder", "at": [7.2, 4.5, 0], "height": 0.6}]
+    layout.check(cfg)
+
+
+def test_a_maple_in_the_pool_is_refused():
+    cfg = _cfg("nature.trees.enabled=true", "nature.trees.spots=[[1.0,10.0,4.0]]")
+    with pytest.raises(ValueError, match="pool"):
+        layout.check(cfg)
+
+
+def test_an_unknown_tree_kind_is_refused():
+    cfg = _cfg("nature.trees.enabled=true", "nature.trees.kind=oak")
+    with pytest.raises(ValueError, match="oak"):
+        layout.check(cfg)
