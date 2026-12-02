@@ -41,6 +41,11 @@ def _palette_cached(px: np.ndarray, seed: int) -> list[dict]:
 
 WEIGHTS = {"palette": 0.25, "histogram": 0.20, "layout": 0.20, "detail": 0.15,
            "brightness": 0.10, "contrast": 0.10}
+# A mood board is never framed like our camera, so where light and dark sit (layout) says nothing.
+MOODBOARD_WEIGHTS = {"palette": 0.35, "histogram": 0.25, "layout": 0.0, "detail": 0.10,
+                     "brightness": 0.15, "contrast": 0.15}
+KINDS = {"reference": WEIGHTS, "moodboard": MOODBOARD_WEIGHTS}
+CALM_LIMITS = {"clipped": 0.02, "crushed": 0.02}     # shares of blown (luma >= 0.98) and crushed (<= 0.02) pixels
 
 
 # ---------- metrics (pure numpy; tested in tests/test_autoresearch_metrics.py) ----------
@@ -101,9 +106,11 @@ def _edge_density(l: np.ndarray) -> float:
     return float(gx + gy)
 
 
-def components(render: np.ndarray, ref: np.ndarray) -> dict:
-    """Each component in 0..1, 1 = matches the reference."""
-    ref = crop_dark_border(ref)
+def components(render: np.ndarray, ref: np.ndarray, crop: bool = True) -> dict:
+    """Each component in 0..1, 1 = matches the reference. ``crop`` drops a TV bezel from the
+    reference (video frames); a mood-board photo is used whole."""
+    if crop:
+        ref = crop_dark_border(ref)
     a, b = _resize(render, 480, 270), _resize(ref, 480, 270)
     la, lb = lookdev._luma(a), lookdev._luma(b)
     palette = float(np.mean([max(0.0, 1 - lookdev.palette_distance(_palette_cached(a, s), _palette_cached(b, s)) / 0.5)
@@ -124,8 +131,41 @@ def components(render: np.ndarray, ref: np.ndarray) -> dict:
     }
 
 
-def score(comp: dict) -> float:
-    return float(sum(WEIGHTS[k] * comp[k] for k in WEIGHTS))
+def score(comp: dict, weights: dict = WEIGHTS) -> float:
+    return float(sum(weights[k] * comp[k] for k in weights))
+
+
+def calm(img: np.ndarray) -> dict:
+    """Shares of blown highlights and crushed blacks in a graded frame."""
+    l = lookdev._luma(img)
+    return {"clipped": float((l >= 0.98).mean()), "crushed": float((l <= 0.02).mean())}
+
+
+def calm_ok(c: dict) -> bool:
+    return all(c[k] <= CALM_LIMITS[k] for k in CALM_LIMITS)
+
+
+def load_target(name: str, targets: dict | None = None) -> dict:
+    """The target's entry with ``kind`` and ``weights`` filled in; a bad entry is a CRASH."""
+    if targets is None:
+        targets = json.loads((HERE / "targets.json").read_text())
+    if name not in targets:
+        raise SystemExit(f"CRASH: no target {name!r} (have: {', '.join(targets)})")
+    t = dict(targets[name])
+    kind = t.setdefault("kind", "reference")
+    if kind not in KINDS:
+        raise SystemExit(f"CRASH: target {name!r} has kind {kind!r} (have: {', '.join(KINDS)})")
+    w = t.setdefault("weights", dict(KINDS[kind]))
+    if set(w) != set(WEIGHTS):
+        raise SystemExit(f"CRASH: target {name!r} weights must name exactly {', '.join(WEIGHTS)}")
+    if abs(sum(w.values()) - 1.0) > 1e-6:
+        raise SystemExit(f"CRASH: target {name!r} weights sum to {sum(w.values()):.4f}, not 1")
+    return t
+
+
+def log_dir(target: str) -> Path:
+    """Where a target's log, dashboard and report live: poolrooms keeps the original top-level files."""
+    return HERE if target == "poolrooms" else HERE / target
 
 
 # ---------- harness ----------
@@ -133,8 +173,15 @@ def score(comp: dict) -> float:
 unknown_keys = config.unknown_keys          # one rule for what a preset may set, shared with the loader
 
 
-def run(target: str, device: str, out_dir: Path) -> dict:
-    t = json.loads((HERE / "targets.json").read_text())[target]
+def device_label(device: str, remote: str = "", gpu: str = "L4") -> str:
+    """What a log line records as ``device``: scores only compare within one label."""
+    if remote:
+        return f"GPU:{gpu}"
+    return (device or "AUTO").upper()
+
+
+def run(target: str, device: str, out_dir: Path, remote: str = "", gpu: str = "L4") -> dict:
+    t = load_target(target)
     preset = ROOT / t["preset"]
     try:
         config.load(str(preset))                  # refuses unknown keys anywhere in the preset's lineage
@@ -146,6 +193,8 @@ def run(target: str, device: str, out_dir: Path) -> dict:
     sets = EVAL_SETS + ([f"render.device={json.dumps(device)}"] if device else [])
     cmd = [sys.executable, "-m", "wavegen", "still", "--preset", str(preset), "--frame", str(t.get("frame", 1)),
            "-o", str(still)] + sum((["--set", s] for s in sets), [])
+    if remote:
+        cmd += ["--remote", remote, "--gpu", gpu]
     t0 = time.time()
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     secs = time.time() - t0
@@ -156,17 +205,19 @@ def run(target: str, device: str, out_dir: Path) -> dict:
     img = lookdev._load(graded)
     per_ref = []
     for r in t["refs"]:
-        per_ref.append(components(img, lookdev._load(ROOT / r)))
+        per_ref.append(components(img, lookdev._load(ROOT / r), crop=t["kind"] == "reference"))
     comp = {k: float(np.mean([c[k] for c in per_ref])) for k in WEIGHTS}
     sbs = [sbs_path(out_dir, target, i) for i in range(len(t["refs"]))]
     for r, path in zip(t["refs"], sbs):                 # one per reference, so each can be eyeballed
         lookdev.compare(graded, ROOT / r, path)
-    return {"score": score(comp), "components": comp, "render_seconds": secs,
+    return {"score": score(comp, t["weights"]), "components": comp, "render_seconds": secs,
+            "kind": t["kind"], "weights": t["weights"], "calm": calm(img),
+            "device": device_label(device, remote, gpu),
             "sbs": str(sbs[0]), "sbs_all": [str(s) for s in sbs]}
 
 
 def loopcheck(target: str) -> bool:
-    t = json.loads((HERE / "targets.json").read_text())[target]
+    t = load_target(target)
     p = subprocess.run([sys.executable, "-m", "wavegen", "loopcheck", "--preset", str(ROOT / t["preset"]),
                         "--set", "render.resolution=[160,90]"], cwd=ROOT, capture_output=True, text=True)
     return p.returncode == 0
@@ -178,11 +229,18 @@ def main() -> None:
     ap.add_argument("--device", default="", help="CPU or GPU (default: config's)")
     ap.add_argument("--out", default=str(ROOT / "out" / "autoresearch"))
     ap.add_argument("--no-loopcheck", action="store_true")
+    ap.add_argument("--remote", choices=["modal"], help="render the still on a cloud GPU; scoring stays local")
+    ap.add_argument("--gpu", default="L4", help="cloud GPU type for --remote (default: L4)")
     a = ap.parse_args()
-    r = run(a.target, a.device, Path(a.out))
+    r = run(a.target, a.device, Path(a.out), a.remote or "", a.gpu)
     for k, v in r["components"].items():
         print(f"  {k:<10} {v:.4f}")
+    print(f"DEVICE: {r['device']}")
     print(f"RENDER_SECONDS: {r['render_seconds']:.1f}")
+    c = r["calm"]
+    print(f"CLIPPED: {c['clipped']:.4f}")
+    print(f"CRUSHED: {c['crushed']:.4f}")
+    print(f"CALM: {'PASS' if calm_ok(c) else 'FAIL'}" + (" (advisory)" if r["kind"] == "reference" else ""))
     if not a.no_loopcheck:
         print(f"LOOPCHECK: {'PASS' if loopcheck(a.target) else 'FAIL'}")
     print(f"SBS: {' '.join(r['sbs_all'])}")

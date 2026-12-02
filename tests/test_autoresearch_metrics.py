@@ -111,3 +111,126 @@ def test_one_render_is_clustered_once_across_references(monkeypatch):
     for ref in (_scene(1), _scene(2)):
         ar.components(a, ref)
     assert len(calls) == 3 * len(ar.PALETTE_SEEDS)     # the render once, then each reference
+
+
+# ---------- round 3: mood-board targets, calm guards, per-target logs ----------
+
+import pytest  # noqa: E402
+
+dspec = importlib.util.spec_from_file_location("ar_dashboard", Path(__file__).parent.parent / "autoresearch" / "dashboard.py")
+
+
+def _dashboard():
+    mod = importlib.util.module_from_spec(dspec)
+    dspec.loader.exec_module(mod)
+    return mod
+
+
+def test_moodboard_targets_default_to_moodboard_weights():
+    t = ar.load_target("m", {"m": {"preset": "p", "refs": ["r"], "kind": "moodboard"}})
+    assert t["weights"] == ar.MOODBOARD_WEIGHTS and t["weights"]["layout"] == 0.0
+
+
+def test_reference_targets_keep_todays_weights():
+    t = ar.load_target("r", {"r": {"preset": "p", "refs": ["r"]}})
+    assert t["kind"] == "reference" and t["weights"] == ar.WEIGHTS
+
+
+@pytest.mark.parametrize("w", [{**ar.WEIGHTS, "palette": 0.5}, {**ar.WEIGHTS, "sharpness": 0.0},
+                               {k: v for k, v in ar.WEIGHTS.items() if k != "detail"}])
+def test_bad_weights_are_refused(w):
+    with pytest.raises(SystemExit, match="CRASH"):
+        ar.load_target("m", {"m": {"preset": "p", "refs": ["r"], "kind": "moodboard", "weights": w}})
+
+
+def test_an_unknown_kind_or_target_is_refused():
+    with pytest.raises(SystemExit, match="CRASH"):
+        ar.load_target("m", {"m": {"preset": "p", "refs": ["r"], "kind": "vibes"}})
+    with pytest.raises(SystemExit, match="CRASH.*have: m"):
+        ar.load_target("x", {"m": {"preset": "p", "refs": ["r"]}})
+
+
+def test_a_portrait_reference_scores():
+    rng = np.random.default_rng(0)
+    c = ar.components(rng.random((270, 480, 3)), rng.random((900, 600, 3)), crop=False)
+    assert set(c) == set(ar.WEIGHTS) and all(0.0 <= v <= 1.0 for v in c.values())
+
+
+def test_moodboard_images_are_not_cropped():
+    ref = np.full((90, 160, 3), 0.75)
+    ref[:20] = 0.0                    # a dark band that is part of the photo, not a TV bezel
+    assert ar.components(ref, ref, crop=False)["brightness"] == 1.0
+    assert ar.components(ref, ref)["brightness"] < 1.0       # a video frame would lose the band as a bezel
+
+
+def test_calm_counts_blown_and_crushed_pixels():
+    img = np.full((10, 10, 3), 0.5)
+    img[0] = 1.0
+    img[1, :5] = 0.0
+    c = ar.calm(img)
+    assert c == pytest.approx({"clipped": 0.10, "crushed": 0.05})
+    assert not ar.calm_ok(c)
+
+
+def test_a_soft_image_is_calm():
+    assert ar.calm_ok(ar.calm(np.full((10, 10, 3), 0.6)))
+
+
+def test_logs_live_beside_each_target():
+    assert ar.log_dir("poolrooms") == ar.HERE
+    assert ar.log_dir("moss_onsen_court") == ar.HERE / "moss_onsen_court"
+
+
+def test_dashboard_uses_the_latest_baseline_per_device():
+    lines = [{"type": "config", "target": "t", "baseline": 0.80},
+             {"type": "rebaseline", "score": 0.81},
+             {"type": "rebaseline", "score": 0.70, "device": "GPU:L4"},
+             {"type": "iteration", "iter": 1, "status": "keep", "score": 0.82, "desc": "a"},
+             {"type": "iteration", "iter": 2, "status": "discard", "score": 0.71, "device": "GPU:L4", "desc": "b"}]
+    md = _dashboard().render(lines)
+    assert "| 1 | keep | 0.8200 | +0.0100 | unrecorded | a |" in md
+    assert "| 2 | discard | 0.7100 | +0.0100 | GPU:L4 | b |" in md
+
+
+def test_dashboard_measures_each_iteration_against_the_baseline_in_force_then():
+    lines = [{"type": "config", "target": "t", "baseline": 0.80},
+             {"type": "iteration", "iter": 1, "status": "discard", "score": 0.79, "desc": "a"},
+             {"type": "rebaseline", "score": 0.85},
+             {"type": "iteration", "iter": 2, "status": "keep", "score": 0.86, "desc": "b"}]
+    md = _dashboard().render(lines)
+    assert "| 1 | discard | 0.7900 | -0.0100 | unrecorded | a |" in md
+    assert "| 2 | keep | 0.8600 | +0.0100 | unrecorded | b |" in md
+
+
+def test_dashboard_reads_round_ones_baseline_key():
+    lines = [{"type": "config", "target": "t", "baseline": 0.80},
+             {"type": "rebaseline", "baseline": 0.84},
+             {"type": "iteration", "iter": 1, "status": "discard", "score": 0.845, "desc": "a"}]
+    assert "| 1 | discard | 0.8450 | +0.0050 | unrecorded | a |" in _dashboard().render(lines)
+
+
+def test_a_keep_raises_the_bar_on_its_device_only():
+    lines = [{"type": "config", "target": "t", "baseline": 0.80, "device": "CPU"},
+             {"type": "rebaseline", "score": 0.70, "device": "GPU:L4"},
+             {"type": "iteration", "iter": 1, "status": "keep", "score": 0.82, "device": "CPU", "desc": "a"},
+             {"type": "iteration", "iter": 2, "status": "discard", "score": 0.821, "device": "CPU", "desc": "b"},
+             {"type": "iteration", "iter": 3, "status": "discard", "score": 0.71, "device": "GPU:L4", "desc": "c"}]
+    md = _dashboard().render(lines)
+    assert "| 2 | discard | 0.8210 | +0.0010 | CPU | b |" in md
+    assert "| 3 | discard | 0.7100 | +0.0100 | GPU:L4 | c |" in md
+    assert "- Bar to beat (CPU): 0.8200" in md
+
+
+def test_each_rebaseline_starts_a_section_with_its_reason():
+    lines = [{"type": "config", "target": "t", "baseline": 0.80},
+             {"type": "iteration", "iter": 1, "status": "discard", "score": 0.79, "desc": "a"},
+             {"type": "rebaseline", "score": 0.85, "round": 2, "reason": "palette now averaged"}]
+    md = _dashboard().render(lines)
+    assert "### Re-baselined at 0.8500 (unrecorded), round 2\npalette now averaged" in md
+    assert md.index("| 1 | discard") < md.index("### Re-baselined")
+
+
+def test_the_device_label_separates_cpu_and_cloud_gpus():
+    assert ar.device_label("CPU") == "CPU"
+    assert ar.device_label("", "modal", "A10G") == "GPU:A10G"
+    assert ar.device_label("") == "AUTO"
