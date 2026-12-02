@@ -308,49 +308,50 @@ def build(cfg: dict) -> dict:
             mo = box(f"Moulding.{i}.{name}", mn, mx, col, mats["plaster"])
             bevel(mo, 0.03, 3)
 
-    # ---- stepped tray ceiling with a hidden cool cove light ------------------
-    tray = room["ceiling_tray"]
-    steps, sh = tray["steps"], tray["step_height"]
-    slab = box("Ceiling", (x0 - T, Y0 - T, H), (x1 + T, Y1 + T, H + steps * sh + 0.3), col, mats["ceiling"])
-    tray_cutters = []
-    for i in range(steps):
-        ins = tray["inset"] + i * 0.45
-        tray_cutters.append(box(f"TrayCut.{i}", (x0 + ins, Y0 + ins + 1.0, H - 0.2),
-                                (x1 - ins, Y1 - ins, H + (i + 1) * sh), cut_col))
-    sky = cfg.get("nature", {}).get("skylight", {})
-    if sky.get("enabled"):                         # an opening right through the slab, up to the canopy
-        (sx, sy), (sw_, sd_) = sky["center"], sky["size"]
-        tray_cutters.append(box("SkylightCut", (sx - sw_ / 2, sy - sd_ / 2, H - 0.3),
-                                (sx + sw_ / 2, sy + sd_ / 2, H + steps * sh + 0.6), cut_col))
-    boolean_cut_collection(slab, cutter_collection_union("Cut.tray", tray_cutters, cut_col))
-    bevel(slab, 0.03, 3, 30)
-    ins = tray["inset"] + (steps - 1) * 0.45
-    cove = bpy.data.lights.new("CoveLight", "AREA")
-    cove.shape = "RECTANGLE"
-    cove.size = (x1 - ins) - (x0 + ins) - 0.2
-    cove.size_y = (Y1 - ins) - (Y0 + ins + 1.0) - 0.2
-    cove.energy = cfg["lights"]["cove_power"]
-    cove.spread = math.radians(cfg["lights"].get("cove_spread", 180.0))
-    cove.color = pal["cool_light"]
-    co = bpy.data.objects.new("CoveLight", cove)
-    co.location = (0, (Y0 + ins + 1.0 + Y1 - ins) / 2, H + steps * sh - 0.02)
-    co.visible_camera = False
-    collection("Lights").objects.link(co)
+    if room.get("ceiling", "tray") == "tray":      # "open": a courtyard, no roof; sky and sun light it
+        # ---- stepped tray ceiling with a hidden cool cove light ------------------
+        tray = room["ceiling_tray"]
+        steps, sh = tray["steps"], tray["step_height"]
+        slab = box("Ceiling", (x0 - T, Y0 - T, H), (x1 + T, Y1 + T, H + steps * sh + 0.3), col, mats["ceiling"])
+        tray_cutters = []
+        for i in range(steps):
+            ins = tray["inset"] + i * 0.45
+            tray_cutters.append(box(f"TrayCut.{i}", (x0 + ins, Y0 + ins + 1.0, H - 0.2),
+                                    (x1 - ins, Y1 - ins, H + (i + 1) * sh), cut_col))
+        sky = cfg.get("nature", {}).get("skylight", {})
+        if sky.get("enabled"):                         # an opening right through the slab, up to the canopy
+            (sx, sy), (sw_, sd_) = sky["center"], sky["size"]
+            tray_cutters.append(box("SkylightCut", (sx - sw_ / 2, sy - sd_ / 2, H - 0.3),
+                                    (sx + sw_ / 2, sy + sd_ / 2, H + steps * sh + 0.6), cut_col))
+        boolean_cut_collection(slab, cutter_collection_union("Cut.tray", tray_cutters, cut_col))
+        bevel(slab, 0.03, 3, 30)
+        ins = tray["inset"] + (steps - 1) * 0.45
+        cove = bpy.data.lights.new("CoveLight", "AREA")
+        cove.shape = "RECTANGLE"
+        cove.size = (x1 - ins) - (x0 + ins) - 0.2
+        cove.size_y = (Y1 - ins) - (Y0 + ins + 1.0) - 0.2
+        cove.energy = cfg["lights"]["cove_power"]
+        cove.spread = math.radians(cfg["lights"].get("cove_spread", 180.0))
+        cove.color = pal["cool_light"]
+        co = bpy.data.objects.new("CoveLight", cove)
+        co.location = (0, (Y0 + ins + 1.0 + Y1 - ins) / 2, H + steps * sh - 0.02)
+        co.visible_camera = False
+        collection("Lights").objects.link(co)
 
-    # ---- small downlights in the flat ceiling over the right walkway ----------
-    dl = cfg["lights"]["downlights"]
-    if dl["count"] > 0:
-        spot = M.emission("Downlight", pal["warm_light"], dl["strength"])
-        spot.cycles.emission_sampling = "NONE"     # seen and reflected, but never sampled as a light
-        a, b = dl["span"]
-        for i in range(dl["count"]):
-            t = a + (b - a) * (i + 0.5) / dl["count"]
-            bm = bmesh.new()
-            bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=dl["radius"])
-            d = obj_from_bmesh(f"Downlight.{i}", bm, col, spot)
-            d.location = (x1 - tray["inset"] / 2, Y0 + D * t, H - 0.004)
-            d.rotation_euler = (math.pi, 0, 0)          # face the floor
-            d.visible_shadow = False
+        # ---- small downlights in the flat ceiling over the right walkway ----------
+        dl = cfg["lights"]["downlights"]
+        if dl["count"] > 0:
+            spot = M.emission("Downlight", pal["warm_light"], dl["strength"])
+            spot.cycles.emission_sampling = "NONE"     # seen and reflected, but never sampled as a light
+            a, b = dl["span"]
+            for i in range(dl["count"]):
+                t = a + (b - a) * (i + 0.5) / dl["count"]
+                bm = bmesh.new()
+                bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=dl["radius"])
+                d = obj_from_bmesh(f"Downlight.{i}", bm, col, spot)
+                d.location = (x1 - tray["inset"] / 2, Y0 + D * t, H - 0.004)
+                d.rotation_euler = (math.pi, 0, 0)          # face the floor
+                d.visible_shadow = False
 
     # ---- pier behind the computer, and the lit tiled passage to its left -----
     if room["column"]:

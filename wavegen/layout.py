@@ -150,6 +150,7 @@ def refit_nature(old: dict, new: dict) -> None:
 
 
 FLOOR_PATTERNS = ("square", "hex")
+CEILINGS = ("tray", "open")
 
 
 def check(cfg: dict) -> None:
@@ -157,6 +158,9 @@ def check(cfg: dict) -> None:
     pattern = cfg["room"].get("floor_pattern", "square")
     if pattern not in FLOOR_PATTERNS:
         raise ValueError(f"unknown floor_pattern {pattern!r} (have: {', '.join(FLOOR_PATTERNS)})")
+    ceiling = cfg["room"].get("ceiling", "tray")
+    if ceiling not in CEILINGS:
+        raise ValueError(f"unknown room.ceiling {ceiling!r} (have: {', '.join(CEILINGS)})")
     nat = cfg.get("nature") or {}
     if nat.get("plants", {}).get("enabled"):
         check_plants(cfg)

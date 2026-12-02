@@ -267,3 +267,38 @@ def test_glowing_lily_hearts_also_skip_the_sunbeams():
         rc = o.light_linking.receiver_collection
         assert rc is not None and beams.name in rc.objects
     assert bpy.data.objects["Sun"].light_linking.receiver_collection is None
+
+
+# ---------- open courtyard ----------
+
+OPEN = ["room.ceiling=open"]
+
+
+def test_an_open_courtyard_without_a_skylight_has_no_roof():
+    cfg = _build(*OPEN)
+    assert "Ceiling" not in bpy.data.objects and "CoveLight" not in bpy.data.objects
+    assert _up(0.0, 10.0, cfg["room"]["height"] - 0.5) is None                  # straight up to the sky
+    assert "Wall.back" in bpy.data.objects
+
+
+def test_an_open_courtyard_puts_the_canopy_over_the_whole_room():
+    _build(*OPEN, *SKY)
+    assert _up(-6.5, 1.0, 5.0) == "Canopy" and _up(6.5, 20.0, 5.0) == "Canopy"
+
+
+def test_an_open_courtyards_ceiling_is_the_wall_top():
+    from wavegen.scene.nature import ceiling_z
+    cfg = config.load("poolrooms", OPEN)
+    assert ceiling_z(cfg, 0.0, 12.0) == pytest.approx(cfg["room"]["height"])
+
+
+def test_an_unknown_ceiling_is_refused():
+    with pytest.raises(ValueError, match="dome"):
+        _build("room.ceiling=dome")
+
+
+def test_the_canopy_can_take_its_own_colour():
+    _build(*SKY, "palette.canopy_leaf=[0.6,0.05,0.03]")
+    nodes = bpy.data.materials["Canopy"].node_tree.nodes
+    bright = [tuple(n.inputs["B"].default_value)[:3] for n in nodes if n.type == "MIX" and n.data_type == "RGBA"]
+    assert any(b == pytest.approx((0.95, 0.125, 0.095), abs=0.01) for b in bright)

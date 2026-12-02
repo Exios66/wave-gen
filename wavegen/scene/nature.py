@@ -77,11 +77,35 @@ def canopy_material(name, leaf, coverage, scale, sway, n_frames):
     return mat
 
 
-def _skylight(cfg: dict, bounds) -> None:
-    sky, pal, room = cfg["nature"]["skylight"], cfg["palette"], cfg["room"]
-    H = bounds[4]
-    top = H + room["ceiling_tray"]["steps"] * room["ceiling_tray"]["step_height"] + 0.3
+def is_open(cfg: dict) -> bool:
+    """A courtyard: the room has no roof."""
+    return cfg["room"].get("ceiling", "tray") == "open"
+
+
+def roof_top(cfg: dict) -> float:
+    """Height of the top of the roof: the tray slab's top, or the wall top in a courtyard."""
+    room = cfg["room"]
+    if is_open(cfg):
+        return room["height"]
+    return room["height"] + room["ceiling_tray"]["steps"] * room["ceiling_tray"]["step_height"]
+
+
+def skylight_rect(cfg: dict) -> tuple[float, float, float, float]:
+    """(cx, cy, w, d) of the sky's opening: the skylight, or the whole room in a courtyard."""
+    if is_open(cfg):
+        from ..layout import room_box
+        x0, x1, y0, y1 = room_box(cfg)
+        return (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+    sky = cfg["nature"]["skylight"]
     (cx, cy), (w, d) = sky["center"], sky["size"]
+    return cx, cy, w, d
+
+
+def _skylight(cfg: dict, bounds) -> None:
+    sky, pal = cfg["nature"]["skylight"], cfg["palette"]
+    H = bounds[4]
+    top = roof_top(cfg) + 0.3
+    cx, cy, w, d = skylight_rect(cfg)
     s = sun_direction(sky["sun_elevation"], sky["sun_azimuth"])
     cz = top + sky["canopy"]["height"]
     # the canopy sits up-sun of the opening, wide enough to shade every ray that reaches it
@@ -91,7 +115,8 @@ def _skylight(cfg: dict, bounds) -> None:
     span = 2 * lift + 2 * max(w, d)
     col = collection("Nature")
     can = box("Canopy", (ox - span / 2, oy - span / 2, cz), (ox + span / 2, oy + span / 2, cz + 0.01), col,
-              canopy_material("Canopy", pal["leaf"], sky["canopy"]["coverage"], sky["canopy"]["scale"],
+              canopy_material("Canopy", pal.get("canopy_leaf") or pal["leaf"], sky["canopy"]["coverage"],
+                              sky["canopy"]["scale"],
                               sky["canopy"]["sway"], loop_frame_count(cfg)))
     can.visible_camera = True
     L = bpy.data.lights.new("Sun", "SUN")
@@ -115,12 +140,11 @@ def _sunbeams(cfg: dict, bounds) -> None:
     import bmesh
 
     from .util import obj_from_bmesh
-    sky, room = cfg["nature"]["skylight"], cfg["room"]
-    tray = room["ceiling_tray"]
+    sky = cfg["nature"]["skylight"]
     sx, sy, sz = sun_direction(sky["sun_elevation"], sky["sun_azimuth"])
-    (cx, cy), (w, d) = sky["center"], sky["size"]
+    cx, cy, w, d = skylight_rect(cfg)
     pad = 0.25
-    top, low = bounds[4] + tray["steps"] * tray["step_height"], 0.02
+    top, low = roof_top(cfg), 0.02
     dx, dy = -sx / sz * (top - low), -sy / sz * (top - low)
     rect = [(cx - w / 2 - pad, cy - d / 2 - pad), (cx + w / 2 + pad, cy - d / 2 - pad),
             (cx + w / 2 + pad, cy + d / 2 + pad), (cx - w / 2 - pad, cy + d / 2 + pad)]
@@ -309,6 +333,8 @@ def ceiling_z(cfg: dict, x: float, y: float) -> float:
     from .architecture import Y0
     room = cfg["room"]
     W, D, H = room["width"], room["depth"], room["height"]
+    if is_open(cfg):
+        return H
     t = room["ceiling_tray"]
     z = H
     for i in range(t["steps"]):
