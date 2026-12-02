@@ -158,6 +158,26 @@ a modern GPU that is roughly 5–20 s per frame. On a 4-core CPU it takes severa
 minutes per frame, so use `--preview` or `--engine eevee` (GPU) for
 iteration. Setting `atmosphere.haze_density=0` is the biggest single speed-up.
 
+### Render on Modal GPUs
+
+`still`, `make` and `presets catalog` can render on [Modal](https://modal.com) GPUs instead of
+this machine. Audio, the grade and encoding still run locally.
+
+```bash
+pip install -e '.[modal]'
+export MODAL_TOKEN_ID=...  MODAL_TOKEN_SECRET=...      # modal.com > Settings > API Tokens
+python -m wavegen still --remote modal --preset palm_solarium -o out/still.png        # an L4 by default
+python -m wavegen make  --remote modal --shards 8 --yes --preset poolrooms -o out/poolrooms
+```
+
+- The container gets your working tree and the fully resolved config, so private presets and
+  `--set` overrides work as they do locally.
+- `--shards N` renders on up to N GPUs at once; `--gpu` picks the type (default `L4`).
+- Frames land in the usual frames folder with its manifest, so an interrupted job resumes and pays
+  only for the frames still missing.
+- A job estimated over 5 GPU-minutes prints its estimate and stops unless you pass `--yes`.
+- GPU and CPU renders differ very slightly, so compare scores only within one device.
+
 ## Tests
 
 ```bash

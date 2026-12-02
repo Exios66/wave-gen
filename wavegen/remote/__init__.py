@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 from ..frames import loop_frame_count, part_path, prepare_frames_dir, usable_frame
 
-Backend = Callable[[dict, list[int]], dict[int, bytes]]
+# (resolved config, batches of frame numbers, how many GPUs may run at once) -> the images of each
+# batch, yielded as batches finish (in any order), so finished frames land while the rest render.
+Backend = Callable[[dict, list[list[int]], int], Iterable[dict[int, bytes]]]
 
 TOKEN_VARS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 BUDGET_MINUTES = 5.0                 # a job estimated above this needs --yes
@@ -29,17 +31,10 @@ def check_tokens() -> None:
             "Create a token at modal.com (Settings > API Tokens) and add both as environment variables.")
 
 
-def shard(frames: list[int], n: int) -> list[list[int]]:
-    """Up to ``n`` contiguous, non-empty, near-equal chunks of ``frames``, in order."""
-    n = max(1, min(n, len(frames)))
-    size, extra = divmod(len(frames), n)
-    out, i = [], 0
-    for k in range(n):
-        j = i + size + (1 if k < extra else 0)
-        if j > i:
-            out.append(frames[i:j])
-        i = j
-    return out
+def batches(frames: list[int], size: int) -> list[list[int]]:
+    """``frames`` in order, in contiguous batches of at most ``size``: one GPU call each."""
+    size = max(1, size)
+    return [frames[i:i + size] for i in range(0, len(frames), size)]
 
 
 def estimate_gpu_minutes(n_frames: int, cfg: dict, seconds_per_pixel_sample: float = 1.0e-7) -> float:
@@ -52,9 +47,10 @@ def estimate_gpu_minutes(n_frames: int, cfg: dict, seconds_per_pixel_sample: flo
 
 
 def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: Backend, shards: int = 1,
-                         overwrite: bool = False, budget_minutes: float = BUDGET_MINUTES,
+                         batch: int = 8, overwrite: bool = False, budget_minutes: float = BUDGET_MINUTES,
                          confirmed: bool = False) -> list[Path]:
-    """Render ``frames`` (None = the whole loop) through ``backend`` into ``out_dir``.
+    """Render ``frames`` (None = the whole loop) through ``backend`` into ``out_dir``, on up to
+    ``shards`` GPUs at once, ``batch`` frames per call.
 
     Frames already in the folder are kept, so a resumed job bills only what is missing. A job
     estimated above ``budget_minutes`` of GPU time stops unless ``confirmed``.
@@ -72,16 +68,21 @@ def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: 
     if minutes > budget_minutes and not confirmed:
         raise SystemExit(f"this job is about {minutes:.1f} GPU-minutes ({len(todo)} frames), over the "
                          f"{budget_minutes:g}-minute budget; pass --yes to run it")
-    for chunk in shard(todo, shards):
-        images = backend(cfg, chunk)
-        for f in chunk:
-            if f not in images:
-                raise RuntimeError(f"the remote render returned no image for frame {f}")
+    if not todo:
+        return [path[f] for f in frames]
+    want = set(todo)
+    for images in backend(cfg, batches(todo, batch), max(1, shards)):
+        for f, data in images.items():
+            if f not in want:
+                raise RuntimeError(f"the remote render returned frame {f}, which was not asked for")
+            want.discard(f)
             part = part_path(path[f])
             try:
-                part.write_bytes(images[f])
+                part.write_bytes(data)
                 part.replace(path[f])
             finally:
                 part.unlink(missing_ok=True)
             print(f"[wavegen] frame {f} -> {path[f].name}", flush=True)
+    if want:
+        raise RuntimeError(f"the remote render returned no image for frame {', '.join(map(str, sorted(want)))}")
     return [path[f] for f in frames]
