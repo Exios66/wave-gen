@@ -135,6 +135,10 @@ def build(cfg: dict) -> dict:
         "halo": M.halo("SconceHalo", pal["warm_light"], cfg["lights"].get("halo_strength", 4.0)),
     }
     mats["wall"] = mats["wall"] or mats["plaster"]
+    moss = room.get("moss") or {}
+    if moss.get("coverage", 0.0) > 0:                  # the floor, coping and wall feet go green
+        for key in ("floor", "tile", "kerb_tile", "wall"):
+            M.add_moss(mats[key], pal["moss"], moss["coverage"], moss["scale"])
 
     ca = pool.get("caustics")
     if ca and ca["strength"] > 0:

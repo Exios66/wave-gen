@@ -227,6 +227,117 @@ def wainscot(name, tile_color, grout_color, plaster_color, size, grout, height, 
     return mat
 
 
+def _mottle(nt, color, scale, lo, hi, detail=4.0):
+    """``color`` multiplied by world-space noise remapped to [lo, hi]; returns (colour, noise)."""
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = detail
+    nt.links.new(geo.outputs["Position"], noise.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeMapRange")
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Value"])
+    ramp.inputs["From Min"].default_value = 0.3
+    ramp.inputs["From Max"].default_value = 0.7
+    ramp.inputs["To Min"].default_value = lo
+    ramp.inputs["To Max"].default_value = hi
+    base = nt.nodes.new("ShaderNodeRGB")
+    base.outputs[0].default_value = _rgb(color)
+    mul = nt.nodes.new("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    nt.links.new(base.outputs[0], mul.inputs["A"])
+    nt.links.new(ramp.outputs[0], mul.inputs["B"])
+    return mul.outputs["Result"], noise
+
+
+def stone(name, color, roughness=0.75, scale=1.2):
+    """Weathered granite: mottled in world space, with a fine pitted bump."""
+    mat, nt, out = _new(name)
+    col, noise = _mottle(nt, color, scale, 0.72, 1.12, detail=6.0)
+    p = principled(nt, color, roughness)
+    nt.links.new(col, p.inputs["Base Color"])
+    fine = nt.nodes.new("ShaderNodeTexNoise")
+    fine.inputs["Scale"].default_value = scale * 18.0
+    fine.inputs["Detail"].default_value = 8.0
+    nt.links.new(noise.inputs["Vector"].links[0].from_socket, fine.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    bump.inputs["Distance"].default_value = 0.004
+    nt.links.new(_math(nt, "ADD", noise.outputs["Fac"], fine.outputs["Fac"]), bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    nt.links.new(p.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def add_moss(mat, color, coverage, scale, top_only=False):
+    """Blend a soft moss into ``mat`` in patches from a world-space noise field.
+
+    ``coverage`` (0..1) is roughly the share of surface covered. Moss favours low ground (it
+    thins out between 0.2 m and 1.2 m up) or, with ``top_only``, surfaces facing up (stones and
+    lanterns). The node named ``moss_mask`` holds the 0..1 mask.
+    """
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    surface = out.inputs["Surface"].links[0].from_socket
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    patch = nt.nodes.new("ShaderNodeTexNoise")
+    patch.inputs["Scale"].default_value = scale
+    patch.inputs["Detail"].default_value = 6.0
+    patch.inputs["Roughness"].default_value = 0.6
+    nt.links.new(geo.outputs["Position"], patch.inputs["Vector"])
+    spread = nt.nodes.new("ShaderNodeMapRange")          # noise mostly lives in 0.3..0.7: stretch to 0..1
+    nt.links.new(patch.outputs["Fac"], spread.inputs["Value"])
+    spread.inputs["From Min"].default_value = 0.3
+    spread.inputs["From Max"].default_value = 0.7
+    value = spread.outputs[0]
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    if top_only:
+        nt.links.new(geo.outputs["Normal"], sep.inputs[0])
+        facing = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(sep.outputs["Z"], facing.inputs["Value"])
+        facing.inputs["From Min"].default_value = 0.25
+        facing.inputs["From Max"].default_value = 0.75
+        gate = facing.outputs[0]
+    else:
+        nt.links.new(geo.outputs["Position"], sep.inputs[0])
+        low = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(sep.outputs["Z"], low.inputs["Value"])
+        low.inputs["From Min"].default_value = 0.2
+        low.inputs["From Max"].default_value = 1.2
+        low.inputs["To Min"].default_value = 1.0
+        low.inputs["To Max"].default_value = 0.0
+        gate = low.outputs[0]
+        value = _math(nt, "ADD", value, _math(nt, "MULTIPLY", gate, 0.25))   # thicker at the foot
+    edge = 1.0 - coverage
+    soft = nt.nodes.new("ShaderNodeMapRange")
+    nt.links.new(value, soft.inputs["Value"])
+    soft.inputs["From Min"].default_value = edge - 0.06
+    soft.inputs["From Max"].default_value = edge + 0.06
+    mask = nt.nodes.new("ShaderNodeMath")
+    mask.name = "moss_mask"
+    mask.operation = "MULTIPLY"
+    mask.use_clamp = True
+    nt.links.new(soft.outputs[0], mask.inputs[0])
+    nt.links.new(gate, mask.inputs[1])
+    col, fine = _mottle(nt, color, scale * 14.0, 0.6, 1.35, detail=5.0)
+    moss = principled(nt, color, 0.92)
+    nt.links.new(col, moss.inputs["Base Color"])
+    moss.inputs["Sheen Weight"].default_value = 0.35
+    moss.inputs["Sheen Tint"].default_value = _rgb([min(1.0, c * 2.0 + 0.1) for c in color])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.01
+    nt.links.new(fine.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], moss.inputs["Normal"])
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(mask.outputs[0], mix.inputs["Fac"])
+    nt.links.new(surface, mix.inputs[1])
+    nt.links.new(moss.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
 def plastic(name, color, roughness=0.42, sss=0.05, coat=0.0):
     """Aged beige ABS plastic: soft, slightly translucent, faint speckle."""
     mat, nt, out = _new(name)

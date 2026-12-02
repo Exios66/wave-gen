@@ -919,3 +919,28 @@ def test_cove_spread_narrows_the_ceiling_light_off_the_side_walls():
     assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(70))
     build_scene(config.load("poolrooms", []))
     assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(180))
+
+
+LIGHT = ["atmosphere.dust_count=0", "atmosphere.haze_density=0", "computer.enabled=false"]
+
+
+def test_no_moss_unless_asked():
+    build_scene(config.load("poolrooms", LIGHT))
+    assert not any("moss_mask" in m.node_tree.nodes for m in bpy.data.materials if m.node_tree)
+
+
+@pytest.mark.parametrize("wainscot", [0.0, 1.2])
+def test_moss_grows_on_the_floor_coping_and_wall_bases(wainscot):
+    cfg = config.load("poolrooms", LIGHT + ["room.moss.coverage=0.4", f"room.wall_wainscot={wainscot}"])
+    build_scene(cfg)
+    wall = "WallTile" if wainscot > 0 else "Plaster"
+    for name in ("FloorTile", "Tile", "KerbTile", wall):
+        assert "moss_mask" in bpy.data.materials[name].node_tree.nodes, name
+    assert "moss_mask" not in bpy.data.materials["PoolTile"].node_tree.nodes
+
+
+def test_stone_is_a_rough_mottled_material():
+    from wavegen.scene import materials as M
+    mat = M.stone("TestStone", (0.5, 0.48, 0.44))
+    kinds = {n.type for n in mat.node_tree.nodes}
+    assert {"BSDF_PRINCIPLED", "TEX_NOISE", "BUMP"} <= kinds
