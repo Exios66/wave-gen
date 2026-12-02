@@ -536,3 +536,44 @@ def volume_haze(name, color, density, anisotropy):
     v.inputs["Anisotropy"].default_value = anisotropy
     nt.links.new(v.outputs[0], out.inputs["Volume"])
     return mat
+
+
+def steam_volume(name, color, density, n_frames, cycles=1, scale=1.6):
+    """Steam off warm water: wisps of noise, thick at the bottom of its box and gone at the top.
+
+    Density is ``density x wisps x (1 - height)^2``. The 4D noise's W and its mapping move
+    round a circle ``cycles`` times per loop (as the water's do), so the steam swirls and
+    returns exactly to its first state at the loop point.
+    """
+    mat, nt, out = _new(name)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    gen = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.name = "steam_map"
+    nt.links.new(geo.outputs["Position"], mapping.inputs["Vector"])
+    mapping.inputs["Scale"].default_value = (1.0, 1.0, 0.45)      # stretched upward into wisps
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.name = "steam"
+    noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.6
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    radius = 0.8
+    drive(nt, f'nodes["{noise.name}"].inputs["W"].default_value', circle_expr(radius, cycles, n_frames, "cos"))
+    drive(nt, 'nodes["steam_map"].inputs["Location"].default_value',
+          circle_expr(radius / scale, cycles, n_frames, "sin"), 2)
+    wisps = nt.nodes.new("ShaderNodeMapRange")
+    nt.links.new(noise.outputs["Fac"], wisps.inputs["Value"])
+    wisps.inputs["From Min"].default_value = 0.42
+    wisps.inputs["From Max"].default_value = 0.72
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(gen.outputs["Generated"], sep.inputs[0])
+    fade = _math(nt, "POWER", _math(nt, "SUBTRACT", 1.0, sep.outputs["Z"], clamp=True), 2.0)
+    dens = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", wisps.outputs[0], fade), density)
+    v = nt.nodes.new("ShaderNodeVolumePrincipled")
+    v.inputs["Color"].default_value = _rgb(color)
+    v.inputs["Anisotropy"].default_value = 0.35                   # glows when lit from behind
+    nt.links.new(dens, v.inputs["Density"])
+    nt.links.new(v.outputs[0], out.inputs["Volume"])
+    return mat

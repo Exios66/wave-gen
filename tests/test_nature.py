@@ -302,3 +302,24 @@ def test_the_canopy_can_take_its_own_colour():
     nodes = bpy.data.materials["Canopy"].node_tree.nodes
     bright = [tuple(n.inputs["B"].default_value)[:3] for n in nodes if n.type == "MIX" and n.data_type == "RGBA"]
     assert any(b == pytest.approx((0.95, 0.125, 0.095), abs=0.01) for b in bright)
+
+
+# ---------- steam ----------
+
+def test_no_steam_unless_asked():
+    _build()
+    assert "Steam" not in bpy.data.objects
+
+
+def test_steam_sits_over_the_water_and_loops():
+    cfg = _build("atmosphere.steam.density=0.05", "atmosphere.steam.height=0.9")
+    bpy.context.view_layer.update()
+    steam = bpy.data.objects["Steam"]
+    pts = [steam.matrix_world @ Vector(c) for c in steam.bound_box]
+    (x0, x1), (y0, y1), wl = cfg["pool"]["x"], cfg["pool"]["y"], cfg["pool"]["water_level"]
+    assert x0 - 1e-6 <= min(p.x for p in pts) and max(p.x for p in pts) <= x1 + 1e-6
+    assert y0 - 1e-6 <= min(p.y for p in pts) and max(p.y for p in pts) <= y1 + 1e-6
+    assert min(p.z for p in pts) == pytest.approx(wl, abs=0.01)
+    assert max(p.z for p in pts) == pytest.approx(wl + 0.9, abs=0.01)
+    assert steam.active_material.node_tree.animation_data.drivers
+    assert loop_mismatches(cfg) == []

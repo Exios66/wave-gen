@@ -43,6 +43,15 @@ def build(cfg: dict, bounds) -> None:
     collection("Lights").objects.link(ao)
 
     col = collection("Atmosphere")
+    steam = at.get("steam") or {}
+    if steam.get("density", 0.0) > 0:              # warm water: wisps rising off the pool
+        pool = cfg["pool"]
+        (px0, px1), (py0, py1), wl = pool["x"], pool["y"], pool["water_level"]
+        white = [0.55 + 0.45 * c for c in pal["haze"]]
+        st = box("Steam", (px0, py0, wl), (px1, py1, wl + steam["height"]), col,
+                 M.steam_volume("Steam", white, steam["density"], loop_frame_count(cfg),
+                                cycles_for(30.0, cfg["render"]["seconds"])))
+        st.visible_shadow = False
     if at["haze_density"] > 0:
         haze = box("Haze", (x0 + 0.05, y0 + 0.05, 0.02), (x1 - 0.05, y1 - 0.05, h - 0.05), col,
                    M.volume_haze("Haze", pal["haze"], at["haze_density"], at["haze_anisotropy"]))
