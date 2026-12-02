@@ -527,4 +527,7 @@ def build(cfg: dict, bounds) -> None:
         _tree_columns(cfg)
     if nat.get("lily_pads", {}).get("enabled"):
         _lily_pads(cfg)
+    if nat.get("trees", {}).get("enabled"):
+        from . import trees
+        trees.build(cfg)
     _unlink_sunbeams()
