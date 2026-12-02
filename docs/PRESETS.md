@@ -13,7 +13,8 @@ poolrooms
 │   └── palm_solarium_doorway
 ├── poolrooms_dusk
 │   └── lotus_court
-│       └── lotus_court_doorway
+│       ├── lotus_court_doorway
+│       └── moss_onsen_court
 ├── poolrooms_night
 │   └── moonlit_conservatory
 │       └── moonlit_conservatory_doorway
@@ -79,6 +80,16 @@ Moonlit conservatory from the doorway: the same night room seen from higher up, 
 - Builds on `moonlit_conservatory` (lineage: moonlit_conservatory_doorway -> moonlit_conservatory -> poolrooms_night -> poolrooms)
 - Tags: nature, night, blue, moon, doorway
 - Changes: camera (3)
+
+## moss_onsen_court
+
+![moss_onsen_court](presets/moss_onsen_court.jpg)
+
+Moss onsen court: the pool as a hot spring in an open courtyard. Deshojo maples drop scarlet leaves onto jade water, moss creeps over grey stone, steam rises past stone lanterns under an overcast sky.
+
+- Builds on `lotus_court` (lineage: moss_onsen_court -> lotus_court -> poolrooms_dusk -> poolrooms)
+- Tags: nature, dusk, red, water-garden, onsen
+- Changes: palette (11), room (3), lights (1), nature (11), atmosphere (1), scenery (1), audio (1)
 
 ## palm_solarium
 

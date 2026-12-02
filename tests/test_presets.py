@@ -137,8 +137,18 @@ def test_only_the_poolrooms_family_tiles_its_lower_walls():
     for name in ("poolrooms", "poolrooms_dusk", "poolrooms_night"):
         assert config.load(name)["room"]["wall_wainscot"] > 0, name
     for name in ("catenary_nave", "lavender_hall", "palm_solarium", "rose_natatorium",
-                 "lotus_court", "moonlit_conservatory"):
+                 "lotus_court", "moonlit_conservatory", "moss_onsen_court"):
         assert config.load(name)["room"]["wall_wainscot"] == 0, name
+
+
+def test_the_onsen_is_an_open_courtyard_that_keeps_the_house_view():
+    cfg = config.load("moss_onsen_court")
+    assert config.preset_info("moss_onsen_court")["extends"] == "lotus_court"
+    assert cfg["camera"] == config.load("poolrooms")["camera"]
+    assert cfg["computer"]["enabled"]
+    assert cfg["room"]["ceiling"] == "open" and cfg["room"]["moss"]["coverage"] > 0
+    assert cfg["nature"]["trees"]["enabled"] and cfg["scenery"]["objects"]
+    assert cfg["atmosphere"]["steam"]["density"] > 0
 
 
 # ---------- values of the wrong type are refused at load time ----------

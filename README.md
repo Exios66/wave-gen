@@ -69,6 +69,7 @@ python -m wavegen still --set camera.lens=18 --set palette.water=[0.7,0.9,1.0] \
 | `palm_solarium` | builds on `poolrooms`: an ivory greenhouse, sun shafts through a leaf canopy into the haze, palms, ferns, lilies |
 | `catenary_nave` | builds on `poolrooms`: Gaudí's poolroom, hanging-chain arches, branching tree columns, a honeycomb floor, sandstone and teal |
 | `lotus_court` | builds on `poolrooms_dusk`: a dusk water garden, lily pads in bloom, ferns, honeycomb floor |
+| `moss_onsen_court` | builds on `lotus_court`: an open courtyard hot spring, Deshojo maples dropping scarlet leaves onto jade water, moss on grey stone, stone lanterns, steam |
 | `moonlit_conservatory` | builds on `poolrooms_night`: pale moonbeams slanting through the canopy into the haze, palms in the dark |
 | `palm_solarium_doorway`, `lotus_court_doorway`, `moonlit_conservatory_doorway` | the same three rooms from the doorway: higher and looking down, so the water shows its floor and lily pads instead of mirroring the room (and, in the solarium, the sun's dapples on the pool floor) |
 
@@ -142,6 +143,12 @@ chord order, and the result is deterministic for a given seed.
   Potted areca palms and Boston ferns grown from the seed, swaying gently (`nature.plants`).
   Tree columns that branch into the ceiling like a forest nave (`nature.tree_columns`).
   Water lilies drifting in loose clusters on the pool, some in flower (`nature.lily_pads`).
+  Japanese maples with layered scarlet crowns, leaves falling onto the pool and floating on it
+  (`nature.trees`).
+- **Garden** (off unless a preset asks): an open courtyard with no roof (`room.ceiling="open"`),
+  moss creeping over the floor, coping and wall feet (`room.moss`), steam rising off the water
+  (`atmosphere.steam`), and stone lanterns, a stone water basin and boulders modelled in code
+  (`scenery.objects`).
 - **Atmosphere:** volumetric haze, drifting dust motes, a floating camera with independent look-at drift, and depth of field focused on the screen.
 - **Look:** AgX tone mapping, compositor bloom and lens dispersion, then an ffmpeg grade (lavender lift, halation, chroma shift, grain, vignette). An optional `crt_on_tv` mode adds the "filmed off a TV" look.
 - **Sound:** a detuned maj9 pad slowed ×0.975, FM glass bells, water lapping and drips, a 4.8 s room reverb, tape wow and hiss.

@@ -1,0 +1,57 @@
+{
+  "name": "moss_onsen_court",
+  "extends": "lotus_court",
+  "description": "Moss onsen court: the pool as a hot spring in an open courtyard. Deshojo maples drop scarlet leaves onto jade water, moss creeps over grey stone, steam rises past stone lanterns under an overcast sky.",
+  "tags": ["nature", "dusk", "red", "water-garden", "onsen"],
+  "palette": {
+    "tile": [0.55, 0.52, 0.47],
+    "floor_tile": [0.55, 0.52, 0.47],
+    "grout": [0.25, 0.24, 0.22],
+    "plaster": [0.62, 0.58, 0.52],
+    "pool_tile": [0.18, 0.24, 0.22],
+    "water": [0.35, 0.55, 0.45],
+    "water_absorb": [0.15, 0.35, 0.28],
+    "world": [0.75, 0.72, 0.70],
+    "haze": [0.82, 0.80, 0.78],
+    "sun": [1.0, 0.86, 0.68],
+    "canopy_leaf": [0.55, 0.06, 0.04]
+  },
+  "room": {
+    "ceiling": "open",
+    "floor_pattern": "square",
+    "moss": {"coverage": 0.45}
+  },
+  "lights": {"world_strength": 0.9},
+  "nature": {
+    "skylight": {
+      "enabled": true,
+      "sun_azimuth": 200.0,
+      "sun_elevation": 35.0,
+      "canopy": {"coverage": 0.15},
+      "beams": {"density": 0.0}
+    },
+    "trees": {
+      "enabled": true,
+      "spots": [[7.0, 11.0, 4.6], [-5.5, 16.0, 5.2], [2.0, 20.8, 4.2]],
+      "falling": {"count": 14},
+      "floating": {"count": 40}
+    },
+    "plants": {
+      "spots": [[7.1, 15.5, 1.2], [-1.2, 20.8, 1.0], [-5.6, 12.0, 1.0]],
+      "kinds": ["fern", "fern", "fern"]
+    },
+    "lily_pads": {"enabled": false}
+  },
+  "atmosphere": {"steam": {"density": 0.12}},
+  "scenery": {
+    "objects": [
+      {"kind": "toro_lantern", "at": [-4.5, 9.0, 0.0], "yaw": 20, "height": 1.6},
+      {"kind": "toro_lantern", "at": [6.9, 19.5, 0.0], "yaw": -15, "height": 1.6},
+      {"kind": "stone_basin", "at": [-3.8, 18.0, 0.0], "height": 0.5},
+      {"kind": "boulder", "at": [-6.5, 14.5, 0.0], "height": 0.8},
+      {"kind": "boulder", "at": [7.2, 4.5, 0.0], "height": 0.6},
+      {"kind": "boulder", "at": [5.0, 20.5, 0.0], "height": 0.7}
+    ]
+  },
+  "audio": {"reverb_seconds": 6.0}
+}
