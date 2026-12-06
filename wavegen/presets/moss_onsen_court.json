@@ -56,5 +56,5 @@
     ]
   },
   "audio": {"reverb_seconds": 6.0},
-  "render": {"exposure": -1.2}
+  "render": {"exposure": -1.8}
 }
