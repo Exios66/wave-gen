@@ -2,9 +2,9 @@
 
 Generated from the JSONL log by `autoresearch/dashboard.py`; do not edit by hand.
 
-- Bar to beat (AUTO): 0.5602
-- Best kept: 0.5602
-- Iterations: 1 discard, 8 keep
+- Bar to beat (AUTO): 0.5677
+- Best kept: 0.5677
+- Iterations: 4 discard, 9 keep
 
 
 ### Re-baselined at 0.1982 (AUTO)
@@ -21,3 +21,7 @@ new target
 | 7 | keep | 0.5292 | +0.0064 | AUTO | post.diffusion 0.1 -> 0 (+0.0064) |
 | 8 | keep | 0.5363 | +0.0071 | AUTO | post.pink_wash.strength 1.0 -> 0.4 (+0.0071) |
 | 9 | keep | 0.5602 | +0.0239 | AUTO | render.exposure -2.3 -> -2.55 (+0.0239) |
+| 10 | discard | 0.5576 | -0.0026 | AUTO | nature.skylight.canopy.coverage 0.15 -> 0.4 (-0.0026) |
+| 11 | discard | 0.5601 | -0.0001 | AUTO | room.tile_size 0.13 -> 0.08, floor_tile_size 0.3 -> 0.2 (-0.0001: grout lines too fine to count at eval size) |
+| 12 | discard | 0.5604 | +0.0002 | AUTO | room.moss.coverage 0.45 -> 0.65 (+0.0002) |
+| 13 | keep | 0.5677 | +0.0075 | AUTO | palette.plaster warm grey -> mossy stone [0.52, 0.55, 0.44] (+0.0075) |
