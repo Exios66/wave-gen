@@ -11,8 +11,8 @@
     "pool_tile": [0.18, 0.24, 0.22],
     "water": [0.35, 0.55, 0.45],
     "water_absorb": [0.15, 0.35, 0.28],
-    "world": [0.75, 0.72, 0.70],
-    "haze": [0.82, 0.80, 0.78],
+    "world": [0.75, 0.72, 0.7],
+    "haze": [0.82, 0.8, 0.78],
     "sun": [1.0, 0.86, 0.68],
     "canopy_leaf": [0.55, 0.06, 0.04]
   },
@@ -42,7 +42,9 @@
     },
     "lily_pads": {"enabled": false}
   },
-  "atmosphere": {"steam": {"density": 0.12}},
+  "atmosphere": {
+    "steam": {"density": 0.12}
+  },
   "scenery": {
     "objects": [
       {"kind": "toro_lantern", "at": [-4.5, 9.0, 0.0], "yaw": 20, "height": 1.6},
@@ -53,5 +55,6 @@
       {"kind": "boulder", "at": [5.0, 20.5, 0.0], "height": 0.7}
     ]
   },
-  "audio": {"reverb_seconds": 6.0}
+  "audio": {"reverb_seconds": 6.0},
+  "render": {"exposure": -1.2}
 }
