@@ -2,9 +2,9 @@
 
 Generated from the JSONL log by `autoresearch/dashboard.py`; do not edit by hand.
 
-- Bar to beat (AUTO): 0.5292
-- Best kept: 0.5292
-- Iterations: 1 discard, 6 keep
+- Bar to beat (AUTO): 0.5363
+- Best kept: 0.5363
+- Iterations: 1 discard, 7 keep
 
 
 ### Re-baselined at 0.1982 (AUTO)
@@ -19,3 +19,4 @@ new target
 | 5 | discard | 0.4546 | -0.0517 | AUTO | render.look -> Punchy (-0.0517: darker and flatter) |
 | 6 | keep | 0.5228 | +0.0165 | AUTO | render.look High Contrast -> Very High Contrast (+0.0165) |
 | 7 | keep | 0.5292 | +0.0064 | AUTO | post.diffusion 0.1 -> 0 (+0.0064) |
+| 8 | keep | 0.5363 | +0.0071 | AUTO | post.pink_wash.strength 1.0 -> 0.4 (+0.0071) |
