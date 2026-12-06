@@ -56,5 +56,6 @@
     ]
   },
   "audio": {"reverb_seconds": 6.0},
-  "render": {"exposure": -2.3, "look": "AgX - Very High Contrast"}
+  "render": {"exposure": -2.3, "look": "AgX - Very High Contrast"},
+  "post": {"diffusion": 0.0}
 }
