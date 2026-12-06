@@ -1,7 +1,22 @@
 {
   "poolrooms": {
     "preset": "wavegen/presets/poolrooms.json",
-    "refs": ["docs/ref/video/v25.jpg", "docs/ref/video/v50.jpg", "docs/ref/video/v75.jpg"],
+    "refs": [
+      "docs/ref/video/v25.jpg",
+      "docs/ref/video/v50.jpg",
+      "docs/ref/video/v75.jpg"
+    ],
+    "frame": 1
+  },
+  "moss_onsen_court": {
+    "preset": "wavegen/presets/moss_onsen_court.json",
+    "kind": "moodboard",
+    "refs": [
+      "docs/ref/moss_onsen_court/01.jpg",
+      "docs/ref/moss_onsen_court/02.jpg",
+      "docs/ref/moss_onsen_court/03.jpg",
+      "docs/ref/moss_onsen_court/04.jpg"
+    ],
     "frame": 1
   }
 }
