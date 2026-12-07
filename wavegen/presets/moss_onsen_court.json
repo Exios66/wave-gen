@@ -59,6 +59,6 @@
   "render": {"exposure": -2.55, "look": "AgX - Very High Contrast"},
   "post": {
     "diffusion": 0.0,
-    "pink_wash": {"strength": 0.4}
+    "pink_wash": {"strength": 0.0}
   }
 }

@@ -2,9 +2,9 @@
 
 Generated from the JSONL log by `autoresearch/dashboard.py`; do not edit by hand.
 
-- Bar to beat (AUTO): 0.5740
-- Best kept: 0.5740
-- Iterations: 5 discard, 10 keep
+- Bar to beat (AUTO): 0.5895
+- Best kept: 0.5895
+- Iterations: 6 discard, 11 keep
 
 
 ### Re-baselined at 0.1982 (AUTO)
@@ -27,3 +27,5 @@ new target
 | 13 | keep | 0.5677 | +0.0075 | AUTO | palette.plaster warm grey -> mossy stone [0.52, 0.55, 0.44] (+0.0075) |
 | 14 | discard | 0.5651 | -0.0026 | AUTO | palette.plaster -> [0.46, 0.52, 0.37] (-0.0026: too dark) |
 | 15 | keep | 0.5740 | +0.0063 | AUTO | palette.world [0.75, 0.72, 0.70] -> pale grey-green [0.82, 0.84, 0.80] (+0.0063; first run 51 s was a cold start, re-run 18 s) |
+| 16 | discard | 0.5740 | +0.0000 | AUTO | palette.water/water_absorb -> olive pond (+0.0000: the pool shows mostly reflections) |
+| 17 | keep | 0.5895 | +0.0155 | AUTO | post.pink_wash.strength 0.4 -> 0 (+0.0155) |
