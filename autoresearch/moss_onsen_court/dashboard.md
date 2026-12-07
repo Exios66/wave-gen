@@ -2,9 +2,9 @@
 
 Generated from the JSONL log by `autoresearch/dashboard.py`; do not edit by hand.
 
-- Bar to beat (AUTO): 0.5895
-- Best kept: 0.5895
-- Iterations: 6 discard, 11 keep
+- Bar to beat (AUTO): 0.5935
+- Best kept: 0.5935
+- Iterations: 11 discard, 12 keep
 
 
 ### Re-baselined at 0.1982 (AUTO)
@@ -29,3 +29,9 @@ new target
 | 15 | keep | 0.5740 | +0.0063 | AUTO | palette.world [0.75, 0.72, 0.70] -> pale grey-green [0.82, 0.84, 0.80] (+0.0063; first run 51 s was a cold start, re-run 18 s) |
 | 16 | discard | 0.5740 | +0.0000 | AUTO | palette.water/water_absorb -> olive pond (+0.0000: the pool shows mostly reflections) |
 | 17 | keep | 0.5895 | +0.0155 | AUTO | post.pink_wash.strength 0.4 -> 0 (+0.0155) |
+| 18 | discard | 0.5721 | -0.0174 | AUTO | lights.world_strength 0.9 -> 1.3 (-0.0174: brighter everywhere, not just the sky) |
+| 19 | discard | 0.5893 | -0.0002 | AUTO | post.halation 0.22 -> 0.08 (-0.0002) |
+| 20 | discard | 0.5919 | +0.0024 | AUTO | palette.maple_leaf/canopy_leaf -> crimson (+0.0024, below min delta) |
+| 21 | discard | 0.5496 | -0.0399 | AUTO | post.vignette 0.3 -> 0.5 (-0.0399: darker, flatter) |
+| 22 | discard | 0.5903 | +0.0008 | AUTO | post.vignette 0.3 -> 0.12 (+0.0008: contrast up, but brighter) |
+| 23 | keep | 0.5935 | +0.0040 | AUTO | post.vignette 0.3 -> 0.12 with render.exposure -2.55 -> -2.8 (+0.0040) |
