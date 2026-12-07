@@ -43,7 +43,8 @@
     "lily_pads": {"enabled": false}
   },
   "atmosphere": {
-    "steam": {"density": 0.12}
+    "steam": {"density": 0.12},
+    "haze_density": 0.0
   },
   "scenery": {
     "objects": [
