@@ -89,7 +89,7 @@ Moss onsen court: the pool as a hot spring in an open courtyard. Deshojo maples 
 
 - Builds on `lotus_court` (lineage: moss_onsen_court -> lotus_court -> poolrooms_dusk -> poolrooms)
 - Tags: nature, dusk, red, water-garden, onsen
-- Changes: palette (11), room (3), lights (1), nature (11), atmosphere (1), scenery (1), audio (1)
+- Changes: palette (11), room (3), lights (1), nature (11), atmosphere (2), scenery (1), audio (1), render (2), post (3)
 
 ## palm_solarium
 
