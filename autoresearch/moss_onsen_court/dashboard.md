@@ -2,9 +2,9 @@
 
 Generated from the JSONL log by `autoresearch/dashboard.py`; do not edit by hand.
 
-- Bar to beat (AUTO): 0.6176
-- Best kept: 0.6176
-- Iterations: 12 discard, 14 keep
+- Bar to beat (AUTO): 0.6229
+- Best kept: 0.6229
+- Iterations: 12 discard, 15 keep
 
 
 ### Re-baselined at 0.1982 (AUTO)
@@ -38,3 +38,4 @@ new target
 | 24 | keep | 0.6014 | +0.0079 | AUTO | render.exposure -2.8 -> -2.68 (+0.0079) |
 | 25 | discard | 0.6014 | +0.0000 | AUTO | palette.tile/floor_tile -> mossy stone (+0.0000) |
 | 26 | keep | 0.6176 | +0.0162 | AUTO | atmosphere.haze_density 0.0015 -> 0 (+0.0162, renders 14 s) |
+| 27 | keep | 0.6229 | +0.0053 | AUTO | render.exposure -2.68 -> -2.58 (+0.0053) |
