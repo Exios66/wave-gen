@@ -85,7 +85,8 @@
     "floor_tile_size": 0.36,
     "spring_height": 2.2,
     "catenary": 0.75,
-    "floor_pattern": "hex"
+    "floor_pattern": "hex",
+    "wall_wainscot": 0.0
   },
   "nature": {
     "skylight": {

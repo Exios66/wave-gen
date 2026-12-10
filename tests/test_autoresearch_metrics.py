@@ -87,3 +87,27 @@ def test_every_reference_gets_its_own_side_by_side():
     from pathlib import Path
     paths = [ar.sbs_path(Path("o"), "poolrooms", i) for i in range(3)]
     assert paths[0] == Path("o/poolrooms_sbs.jpg") and len(set(paths)) == 3
+
+
+def test_palette_component_is_averaged_over_kmeans_seeds():
+    """One k-means seed moves the palette score by ~0.016, five times the loop's min delta."""
+    from wavegen.analyze import _palette
+    from wavegen import lookdev
+    a, b = _scene(0), 1 - _scene(1)[:, ::-1] * 0.5
+    assert len(ar.PALETTE_SEEDS) >= 8
+    ra, rb = ar._resize(a, 480, 270), ar._resize(ar.crop_dark_border(b), 480, 270)
+    per_seed = [max(0.0, 1 - lookdev.palette_distance(_palette(ra, seed=s), _palette(rb, seed=s)) / 0.5)
+                for s in ar.PALETTE_SEEDS]
+    assert abs(ar.components(a, b)["palette"] - float(np.mean(per_seed))) < 1e-9
+
+
+def test_one_render_is_clustered_once_across_references(monkeypatch):
+    """eval.run scores one render against three references; its k-means fits are the costly part (~1 s each)."""
+    calls = []
+    real = ar._palette
+    monkeypatch.setattr(ar, "_palette", lambda px, seed=0: calls.append(seed) or real(px, seed=seed))
+    ar._PALETTE_CACHE.clear()
+    a = _scene(0)
+    for ref in (_scene(1), _scene(2)):
+        ar.components(a, ref)
+    assert len(calls) == 3 * len(ar.PALETTE_SEEDS)     # the render once, then each reference

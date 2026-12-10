@@ -4,7 +4,7 @@
 
 - Baseline: 0.8468, confirmed within 0.001 of the logged 0.8470.
 - Best: 0.8468. Nothing was kept. All 16 iterations were discarded.
-- The loop stopped under the plateau rule. The rule stops after 8 discards in a row; this run reached 16 because several areas were each tried briefly.
+- The plateau rule (stop after 8 discards in a row) was reached at iteration 8. The run continued on purpose to iteration 16 so that each remaining area got a brief try before the report.
 
 | component | baseline | weight |
 |---|---|---|
@@ -59,3 +59,43 @@ The current preset is a local optimum for every global lever: exposure -2.2, the
    3. a ceiling fixture.
 2. **Make the palette metric steadier first** (see finding 1), so the min delta means something.
 3. **Re-baseline after each architectural change,** since the parametric optimum moves with the geometry.
+
+# Round 2: architecture, 2026-11-29
+
+## Result
+
+- **The palette metric is steadier.** It now averages 8 k-means seeds; with one seed it swung by ±0.016 (std).
+- Re-baselined under the new metric, the unchanged preset scores **0.8410**.
+- **Best: 0.8479 (+0.0069)**, from one keep: tiled lower walls and pier (`room.wall_wainscot` 1.8 m).
+- The loop stopped under the plateau rule: 12 discards in a row (iterations 22–33).
+
+| component | re-baseline | best | Δ |
+|---|---|---|---|
+| palette | 0.8199 | 0.8319 | +0.0120 |
+| histogram | 0.6747 | 0.6777 | +0.0030 |
+| layout | 0.8074 | 0.8085 | +0.0011 |
+| detail | 0.9622 | 0.9821 | +0.0199 |
+| brightness | 0.9826 | 0.9847 | +0.0021 |
+| contrast | 0.9704 | 0.9690 | -0.0014 |
+
+## What was tried, in the order the Round 1 report proposed
+
+1. **Tiled lower walls and pier (kept).**
+   - 1.8 m is best. 1.0, 1.4 and 2.4 m scored lower, and fully tiled walls lost 0.012 because the histogram fell to 0.61.
+   - The tile supplies the cool white-in-shade colour the references have. Palette and detail took most of the gain.
+   - Dusk and night inherit it; the themed rooms pin plaster.
+2. **A cove that leaves the side wall in shade (discarded).**
+   - `lights.cove_spread` narrows the cove's beam. Every narrowing lost a lot: 160° −0.038, 120° −0.098, 80° −0.158.
+   - Adding power didn't help: 120° with 6200 W was −0.091.
+   - The cove is recessed in the ceiling tray, so a narrowed beam stops reaching the walls, and the layout correlation collapses (0.81 → 0.56–0.72). The side wall needs to be shaded some other way.
+   - The `cove_spread` key is still in the code from this checkpoint, at its default of 180°. It can be removed if no one wants it as a lever.
+3. **Ceiling fixture (discarded; code not kept).**
+   - At the house camera, the top of the tray is above the frame, so the disc is never seen.
+   - Its glow works as a central cool fill. At 400 W it gave +0.0012, under the min delta. Stronger glows raise layout (to 0.832) but over-brighten the room, and they soften the tile detail.
+   - Trading some cove power or exposure for the glow didn't reach the bar either.
+
+## Findings
+
+- **The side-wall brightness is still the main layout gap.** A global light can't fix it. It needs a local change: shade or less bounce on that wall, for example a darker or rougher plaster above the wainscot on the right wall only, or a light blocker inside the tray on that side.
+- **The fixture would matter at a camera that sees the ceiling.** If a future framing tilts up, as the reference does, the fixture is worth retrying there.
+- **Next round:** try local shading of the right wall, and the coffered ceiling with the camera tilt as one change, since the coffers only matter if they're in frame.

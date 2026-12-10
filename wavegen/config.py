@@ -90,6 +90,7 @@ DEFAULTS: dict = {
         "alcove_depth": 3.2,
         "alcove_tile_size": None,   # None = same as tile_size; the clip's alcove tiles are larger
         "alcove_wainscot": 2.4,     # alcove walls: tile below this height, plaster above
+        "wall_wainscot": 0.0,       # room walls and pier: tile below this height; 0 = plain plaster
         "arch_corner_radius": None,  # None = round-topped arches; a radius gives flat tops with rounded corners
         "catenary": None,                  # None = as above; a ratio = Gaudi hanging-chain arches rising ratio x width
         "floor_pattern": "square",         # square | hex (a honeycomb floor, floor_tile_size flat-to-flat)
@@ -162,6 +163,7 @@ DEFAULTS: dict = {
         # starts and ends as fractions of the room's depth
         "downlights": {"count": 0, "radius": 0.06, "strength": 25.0, "span": [0.3, 0.9]},
         "cove_power": 2200.0,
+        "cove_spread": 180.0,        # degrees; narrower aims the cove down at the pool and off the side walls
         "accent_power": 2400.0,
         "accent_size": 4.5,
         "accent_location": [-3.4, -0.2, 1.9],
