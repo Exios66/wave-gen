@@ -40,14 +40,16 @@ def wash_ramp(wash: dict, width: int) -> str:
 
 
 def filtergraph(pc: dict, width: int, height: int) -> str:
-    chain = []
+    # Blender writes 16-bit RGBA PNGs: drop alpha and settle on 8-bit planar RGB first, or the
+    # screen blend below mixes the channels up (pink/green posterization when the grade is off)
+    chain = ["format=gbrp"]
     if pc["grade"]:
         chain += [
             "eq=saturation=1.06:contrast=1.04:brightness=0.0:gamma=1.0",
             # lift shadows to lavender, keep mids cyan, warm the highlights a touch
             "colorbalance=rs=0.03:gs=-0.01:bs=0.07:rm=-0.01:gm=0.01:bm=0.02:rh=0.03:gh=0.01:bh=-0.01",
         ]
-    pre = ",".join(chain) or "null"
+    pre = ",".join(chain)
     g = f"[0:v]{pre},split[base][glow];"
     if pc["halation"] > 0:
         sigma = max(4, round(height / 60))

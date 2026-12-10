@@ -41,7 +41,8 @@ def driven_values(frame: int) -> dict[str, float]:
 def loop_mismatches(cfg: dict, tol: float = 1e-5) -> list[str]:
     """Return a line for each driven value that differs between frame 1 and N+1.
 
-    Rotations are compared modulo a full turn (a spin of k turns is seamless).
+    Rotations are compared modulo a full turn (a spin of k turns is seamless), and
+    values named ``phase`` (ramps in whole turns, see ``loop.phase_expr``) modulo 1.
     """
     n = loop_frame_count(cfg)
     a, b = driven_values(1), driven_values(n + 1)
@@ -51,6 +52,8 @@ def loop_mismatches(cfg: dict, tol: float = 1e-5) -> list[str]:
         d = vb - va
         if "rotation" in key:
             d = math.remainder(d, 2 * math.pi)
+        elif "phase" in key:
+            d = math.remainder(d, 1.0)
         if abs(d) > tol:
             bad.append(f"{key}: frame 1 = {va:.6f}, frame {n + 1} = {vb:.6f}")
     bpy.context.scene.frame_set(1)
