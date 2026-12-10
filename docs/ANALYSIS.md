@@ -77,3 +77,33 @@ from that recipe:
 - **Caustics:** enable Cycles refractive caustics with a light under the water, or project an animated caustic texture onto the pool floor.
 - **Screen content:** feed a rendered image sequence (old OS desktop, 3D pipes, starfield) into the CRT material via an Image Texture node.
 - **Audio-reactive:** drive the bloom or screen brightness from the pad's envelope; `audio.synthesize` already returns the buffer.
+
+---
+
+# Second reference: `IMG_4336.mov` (rain plaza)
+
+**Source:** an 11.7 s, 1920×1080, 30 fps HEVC clip, also filmed off a TV. Before it
+can be compared with a render, four parts of the recording itself have to be undone:
+
+| Recording transform | Measured | Undone by `python -m wavegen tvref` (`wavegen/tvcapture.py`) |
+|---|---|---|
+| HDR encoding | HLG (`arib-std-b67`), BT.2020 primaries | Tone-mapped to SDR BT.709 (zscale → Hable, no desaturation). Without this, the frame decodes flat and grey. |
+| Rotation flag | −180° (phone held upside down) | ffmpeg applies it on decode. |
+| Keystone + bezel | Top and bottom edges converge toward the left. The left edge runs off the frame. The bezel is about 2 % black. | Each visible panel edge is fitted against the bezel (with outliers trimmed). A missing edge is assumed parallel to its opposite edge (phone held level). The panel is mapped back to a rectangle, and the result is cropped to the largest 16:9 window that was actually filmed. The bezel's black level is subtracted. |
+| Occluder | A dark chair back covers the panel's bottom-right corner. | Bezel-dark regions reaching in from the picture's border are cropped, unless that would lose more than 15 % (then the dark is content, such as a night sky). |
+| Moiré | Panel pixel grid | Area-averaged sampling into the 960×540 output. |
+
+```
+python -m wavegen tvref IMG_4336.mov --at 1 4 7 10 -o docs/ref/plaza
+```
+
+Outputs `docs/ref/plaza/tv{1,4,7,10}.jpg`.
+
+**Scene:** a brutalist concrete office courtyard at blue hour, in rain.
+- Wet stone paving, about 1.2 m slabs, holds mirror puddles that reflect warm windows.
+- A cantilevered concrete block, upper left, with a glowing ceiling lamp over a glass lobby lit amber.
+- A long precast-panel facade, right, with a grid of warm and dark windows.
+- An amber-lit glazed ground floor along the base of the facade.
+- Young trees in raised planters lit from below, and short bollard lights.
+- Falling rain and a hazy pale sky.
+- The camera moves slowly. The palette is cyan-grey concrete and sky against amber interiors.

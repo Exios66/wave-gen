@@ -9,6 +9,7 @@
   python -m wavegen make     --preset poolrooms -o out/poolrooms        (all of the above)
   python -m wavegen extend   out/poolrooms/poolrooms.mp4 --duration 1h -o out/poolrooms_1h.mp4
   python -m wavegen loopcheck --preset poolrooms
+  python -m wavegen tvref    phone_of_tv.mov --at 1 4 7 -o docs/ref/plaza   (undo filming a TV)
   python -m wavegen variants --preset poolrooms --seeds 1 2 3 -o out/variants
   python -m wavegen presets  [list | show NAME [--resolved|--lineage]]
   python -m wavegen presets save rose_room --from poolrooms --set palette.water=[0.8,0.78,0.98] --tags pink,day
@@ -114,6 +115,12 @@ def cmd_still(args):
     shutil.move(str(p), out.with_suffix(p.suffix))
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"wrote {out.with_suffix(p.suffix)}")
+
+
+def cmd_tvref(args):
+    """Reference stills from a phone recording of a TV: tone-mapped, flattened, bezel and occluders cropped."""
+    from . import tvcapture
+    print(json.dumps(tvcapture.references(Path(args.video), args.at, Path(args.out)), indent=2))
 
 
 def cmd_lookdev(args):
@@ -418,6 +425,12 @@ def main(argv: list[str] | None = None):
     p.add_argument("--ref", default="docs/ref/video/v50.jpg")
     p.add_argument("-o", "--out", default="out/lookdev/still")
     p.set_defaults(fn=cmd_lookdev)
+
+    p = sub.add_parser("tvref", help="reference stills from a phone recording of a TV (tone map, de-keystone, crop)")
+    p.add_argument("video")
+    p.add_argument("--at", type=float, nargs="+", required=True, help="times in seconds")
+    p.add_argument("-o", "--out", required=True)
+    p.set_defaults(fn=cmd_tvref)
 
     p = sub.add_parser("loopcheck", help="verify every animated value returns to its start at the loop point")
     common(p)
