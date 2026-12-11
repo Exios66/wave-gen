@@ -186,9 +186,12 @@ def test_weather_streaks_run_down_faces_facing_either_way():
 def test_cantilever_concrete_can_be_darker_than_the_facade():
     cfg = _build("plaza.cantilever.shade=0.5")
     nodes = bpy.data.materials["Concrete"].node_tree.nodes
-    base = [n for n in nodes if n.type == "BSDF_PRINCIPLED"][0].inputs["Base Color"].default_value
+    base = [n for n in nodes if n.type == "BSDF_PRINCIPLED"][0].inputs["Base Color"]
+    assert base.is_linked                 # the shaded mix, not the socket default, is what renders
+    mix = base.links[0].from_node
+    colour = [s for s in mix.inputs if s.name == "A" and s.type == "RGBA"][0].default_value
     want = [0.5 * v for v in cfg["plaza"]["facade"]["color"]]
-    assert list(base)[:3] == pytest.approx(want, abs=1e-4)
+    assert list(colour)[:3] == pytest.approx(want, abs=1e-4)
 
 
 def test_cantilever_shade_defaults_to_the_facade_colour():
