@@ -42,18 +42,28 @@ def wash_ramp(wash: dict, width: int) -> str:
 def filtergraph(pc: dict, width: int, height: int) -> str:
     # Blender writes 16-bit RGBA PNGs: drop alpha and settle on 8-bit planar RGB first, or the
     # screen blend below mixes the channels up (pink/green posterization when the grade is off)
-    chain = ["format=gbrp"]
+    # deep keeps the renders' 16 bits through every filter: it works in float, because ffmpeg 6's
+    # 16-bit blend overflows (A*B > 2^31) in multiply and screen and posterizes the highlights
+    deep = int(pc.get("bit_depth", 8)) > 8
+    rgb = "gbrpf32le" if deep else "gbrp"
+    top = 1 if deep else 255
+    # float levels run past 0 and 1 where 8 bits clip: a trip through 16-bit integers clamps them back
+    clamp = ",format=gbrp16le,format=gbrpf32le" if deep else ""
+    chain = [f"format={rgb}"]
     if pc["grade"]:
         chain += [
-            "eq=saturation=1.06:contrast=1.04:brightness=0.0:gamma=1.0",
+            # eq works in 8 bits: at 16 the same saturation and contrast come from a matrix and levels
+            _saturate(1.06) + "," + _contrast(1.04) + clamp if deep else "eq=saturation=1.06:contrast=1.04:brightness=0.0:gamma=1.0",
             # lift shadows to lavender, keep mids cyan, warm the highlights a touch
             "colorbalance=rs=0.03:gs=-0.01:bs=0.07:rm=-0.01:gm=0.01:bm=0.02:rh=0.03:gh=0.01:bh=-0.01",
         ]
+    if deep:
+        chain.append(f"format={rgb}")   # colorbalance has no float path: come back before the blends
     pre = ",".join(chain)
     g = f"[0:v]{pre},split[base][glow];"
     if pc["halation"] > 0:
         sigma = max(4, round(height / 60))
-        g += (f"[glow]gblur=sigma={sigma},colorlevels=rimin=0.75:gimin=0.75:bimin=0.75[h];"
+        g += (f"[glow]gblur=sigma={sigma},colorlevels=rimin=0.75:gimin=0.75:bimin=0.75{clamp}[h];"
               f"[base][h]blend=all_mode=screen:all_opacity={pc['halation']}[v1];")
     else:
         g += "[glow]nullsink;[base]null[v1];"
@@ -68,11 +78,11 @@ def filtergraph(pc: dict, width: int, height: int) -> str:
     if wash.get("strength", 0) > 0:
         # multiply a left-to-right gradient (tint colour -> white) over the frame: tints, never brightens
         k = min(1.0, float(wash["strength"]))
-        rgb = [1 - k * (1 - c) for c in wash.get("color", (1.0, 0.8, 0.92))]
+        tint = [1 - k * (1 - c) for c in wash.get("color", (1.0, 0.8, 0.92))]
         ramp = wash_ramp(wash, width)
-        ch = {c: f"255*(1-{1 - v:.4f}*{ramp})" for c, v in zip("rgb", rgb)}
-        g += (f"color=white:s={width}x{height},format=gbrp,geq=r='{ch['r']}':g='{ch['g']}':b='{ch['b']}'[wash];"
-              f"{src}format=gbrp[v1g];[v1g][wash]blend=all_mode=multiply:shortest=1[v1w];")
+        ch = {c: f"{top}*(1-{1 - v:.4f}*{ramp})" for c, v in zip("rgb", tint)}
+        g += (f"color=white:s={width}x{height},format={rgb},geq=r='{ch['r']}':g='{ch['g']}':b='{ch['b']}'[wash];"
+              f"{src}format={rgb}[v1g];[v1g][wash]blend=all_mode=multiply:shortest=1[v1w];")
         src = "[v1w]"
     tail = []
     if pc["chroma_shift"]:
@@ -87,11 +97,35 @@ def filtergraph(pc: dict, width: int, height: int) -> str:
         ]
     if pc["grain"]:
         tail.append(f"noise=alls={int(pc['grain'])}:allf=t+u")
-    if pc["vignette"]:
+    if pc["vignette"] and not deep:
         tail.append(f"vignette=angle={pc['vignette']}")
-    tail.append("format=yuv420p")
+    tail.append("format=yuv420p10le" if deep else "format=yuv420p")
+    if pc["vignette"] and deep:
+        # the vignette filter works in 8 bits: multiply by the same cos^4 falloff built once in float
+        a = float(pc["vignette"])
+        fall = f"{top}*pow(cos({a:.4f}*hypot(X-W/2\\,Y-H/2)/hypot(W/2\\,H/2))\\,4)"
+        g += (f"color=white:s={width}x{height}:d=1,format={rgb},geq=r='{fall}':g='{fall}':b='{fall}',"
+              f"loop=loop=-1:size=1[vig];{src}format={rgb}[v1v];[v1v][vig]blend=all_mode=multiply:shortest=1[v1x];")
+        src = "[v1x]"
     g += f"{src}{','.join(tail)}[vout]"
     return g
+
+
+def _saturate(s: float) -> str:
+    """eq's saturation as an RGB matrix about Rec.709 luma, so it runs at any bit depth."""
+    lr, lg, lb = 0.2126, 0.7152, 0.0722
+    k = 1 - s
+    m = {"rr": lr * k + s, "rg": lg * k, "rb": lb * k,
+         "gr": lr * k, "gg": lg * k + s, "gb": lb * k,
+         "br": lr * k, "bg": lg * k, "bb": lb * k + s}
+    return "colorchannelmixer=" + ":".join(f"{n}={v:.5f}" for n, v in m.items())
+
+
+def _contrast(c: float) -> str:
+    """eq's contrast about mid-grey as input levels, so it runs at any bit depth."""
+    lo, hi = 0.5 - 0.5 / c, 0.5 + 0.5 / c
+    return ("colorlevels=" + ":".join(f"{ch}imin={lo:.5f}" for ch in "rgb") + ":"
+            + ":".join(f"{ch}imax={hi:.5f}" for ch in "rgb"))
 
 
 AUDIO_MIX = {"bed": "bed.wav", "full": "mix.wav"}

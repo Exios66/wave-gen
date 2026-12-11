@@ -322,6 +322,7 @@ DEFAULTS: dict = {
         "pink_wash": {"strength": 0.0, "color": [1.0, 0.80, 0.92], "extent": 0.45, "peak": 0.0, "edge": 0.0},
         "crt_on_tv": False,           # re-photograph look (moire/scan + bezel)
         "crf": 16,
+        "bit_depth": 8,               # 8 | 10: 10 keeps smooth skies and wet reflections free of banding
     },
 }
 

@@ -89,7 +89,8 @@
       "strength": 0.0
     },
     "chroma_shift": 0,
-    "halation": 0.2
+    "halation": 0.2,
+    "bit_depth": 10
   },
   "audio": {
     "layers": [
