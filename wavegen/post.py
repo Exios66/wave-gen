@@ -95,20 +95,40 @@ def filtergraph(pc: dict, width: int, height: int) -> str:
             f"crop={width}:{int(height * 0.975)}:0:{int(height * 0.025)}",
             f"pad={width}:{height}:0:{int(height * 0.025)}:black",
         ]
-    if pc["grain"]:
-        tail.append(f"noise=alls={int(pc['grain'])}:allf=t+u")
-    if pc["vignette"] and not deep:
-        tail.append(f"vignette=angle={pc['vignette']}")
-    tail.append("format=yuv420p10le" if deep else "format=yuv420p")
-    if pc["vignette"] and deep:
+    grain = int(pc["grain"] or 0)
+    if not deep:
+        if grain:
+            tail.append(f"noise=alls={grain}:allf=t+u")
+        if pc["vignette"]:
+            tail.append(f"vignette=angle={pc['vignette']}")
+        tail.append("format=yuv420p")
+        return g + f"{src}{','.join(tail)}[vout]"
+    if pc["vignette"]:
         # the vignette filter works in 8 bits: multiply by the same cos^4 falloff built once in float
         a = float(pc["vignette"])
         fall = f"{top}*pow(cos({a:.4f}*hypot(X-W/2\\,Y-H/2)/hypot(W/2\\,H/2))\\,4)"
         g += (f"color=white:s={width}x{height}:d=1,format={rgb},geq=r='{fall}':g='{fall}':b='{fall}',"
               f"loop=loop=-1:size=1[vig];{src}format={rgb}[v1v];[v1v][vig]blend=all_mode=multiply:shortest=1[v1x];")
         src = "[v1x]"
-    g += f"{src}{','.join(tail)}[vout]"
-    return g
+    if tail:
+        g += f"{src}{','.join(tail)},format={rgb}[v1t];"
+        src = "[v1t]"
+    if grain:
+        g += _deep_grain(src, grain, rgb, gbrp=not pc["chroma_shift"])
+        src = "[v1n]"
+    return g + f"{src}format=yuv420p10le[vout]"
+
+
+def _deep_grain(src: str, grain: int, rgb: str, gbrp: bool) -> str:
+    """noise only works on 8-bit planes (on float it scrambles the bytes): grow the grain on an 8-bit
+    grey copy, lift it to float and merge it in, so it keeps the strength 8-bit output has.
+
+    The copy uses the format 8-bit output hands noise: yuv420p after chromashift (which only takes
+    YUV), else gbrp. Subtracting the noiseless copy (grainextract) centres the grain exactly on zero."""
+    grey = "gbrp,lutrgb=r=128:g=128:b=128" if gbrp else "yuv420p,lutyuv=y=128:u=128:v=128"
+    return (f"{src}split[gf][gg];[gg]format={grey},split[g0][g1];"
+            f"[g1]noise=alls={grain}:allf=t+u,format={rgb}[gn];[g0]format={rgb}[gz];"
+            f"[gn][gz]blend=all_mode=grainextract[gr];[gf][gr]blend=all_mode=grainmerge[v1n];")
 
 
 def _saturate(s: float) -> str:
