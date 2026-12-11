@@ -65,3 +65,16 @@ def test_plaza_variants_keep_room_for_the_lobby_behind_an_overhang():
         c = config.mutate(tight, seed, 1.0)["plaza"]["cantilever"]
         depth = c["max"][1] - c["min"][1] - 2 * c["lobby_inset"] - c["lobby_overhang"]
         assert depth > 0.5, seed
+
+
+def test_a_cantilever_too_shallow_for_its_lobby_is_refused_before_the_build():
+    from wavegen import layout
+    # 14 m deep: 2 x 2.5 m of inset plus 13 m of overhang leaves no room for the glass
+    cfg = config.load("rain_plaza", ["plaza.cantilever.lobby_overhang=13"])
+    with pytest.raises(ValueError, match="lobby_overhang"):
+        layout.check(cfg)
+
+
+def test_the_shipped_plaza_lobby_fits_under_its_cantilever():
+    from wavegen import layout
+    layout.check(config.load("rain_plaza"))
