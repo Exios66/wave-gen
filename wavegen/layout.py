@@ -105,11 +105,26 @@ def refit_nature(old: dict, new: dict) -> None:
 FLOOR_PATTERNS = ("square", "hex")
 
 
+def check_lobby(cfg: dict) -> None:
+    """The plaza's lobby glass runs from inset + overhang behind the cantilever's front edge to
+    inset in front of its back edge: refuse a block too shallow to leave any glass between."""
+    c = cfg["plaza"]["cantilever"]
+    if not c["enabled"]:
+        return
+    depth = c["max"][1] - c["min"][1]
+    need = 2 * c["lobby_inset"] + c["lobby_overhang"]
+    if depth <= need:
+        raise ValueError(f"plaza.cantilever is {depth:g} m deep, but its lobby needs more than "
+                         f"2 x lobby_inset + lobby_overhang = {need:g} m")
+
+
 def check(cfg: dict) -> None:
     """Refuse a layout that cannot be built, before any slow (or destructive) work starts."""
     pattern = cfg["room"].get("floor_pattern", "square")
     if pattern not in FLOOR_PATTERNS:
         raise ValueError(f"unknown floor_pattern {pattern!r} (have: {', '.join(FLOOR_PATTERNS)})")
+    if cfg.get("kind") == "plaza":
+        check_lobby(cfg)
     nat = cfg.get("nature") or {}
     if nat.get("plants", {}).get("enabled"):
         check_plants(cfg)
