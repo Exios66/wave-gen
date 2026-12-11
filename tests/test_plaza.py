@@ -95,3 +95,22 @@ def test_a_flat_facade_has_no_frame():
     cfg = config.load("rain_plaza", ["plaza.facade.relief=0", "render.seconds=2", "render.fps=10"])
     build_scene(cfg)
     assert "Facade.frame" not in bpy.data.objects
+
+
+def test_plaza_variants_change_the_plaza_not_just_the_poolroom():
+    base = config.load("rain_plaza")
+    a, b = config.mutate(base, 7), config.mutate(base, 7)
+    assert a == b                                           # deterministic per seed
+    pa, pb = base["plaza"], a["plaza"]
+    assert pb["facade"]["bay"] != pa["facade"]["bay"]
+    assert pb["facade"]["lit"] != pa["facade"]["lit"]
+    assert pb["cantilever"]["max"] != pa["cantilever"]["max"]
+    assert pb["trees"] != pa["trees"]
+    c = a["plaza"]["cantilever"]
+    assert all(lo < hi for lo, hi in zip(c["min"], c["max"]))  # still a box
+    assert 0 <= pb["facade"]["lit"] <= 1
+
+
+def test_plaza_variants_at_zero_strength_keep_the_plaza():
+    base = config.load("rain_plaza")
+    assert config.mutate(base, 7, 0.0)["plaza"] == base["plaza"]

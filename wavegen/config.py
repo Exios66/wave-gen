@@ -553,5 +553,32 @@ def mutate(cfg: dict, seed: int, strength: float = 1.0) -> dict:
     cam["lens"] = rng.choice([22.0, 24.0, 24.0, 28.0])
     c["computer"]["rotation_z"] = rng.uniform(18, 36)
     c["audio"]["chords"] = rng.sample(cfg["audio"]["chords"], len(cfg["audio"]["chords"]))
+    if c.get("kind") == "plaza":
+        _mutate_plaza(c, rng, s)
     layout.refit_nature(cfg, c)                 # plants follow the new walls and pool
     return c
+
+
+def _mutate_plaza(c: dict, rng: random.Random, s: float) -> None:
+    """The plaza's own layout: facade rhythm and lit windows, the cantilever's footprint,
+    where the trees stand, how wet the ground is."""
+    pz = c["plaza"]
+    fac = pz["facade"]
+    fac["bay"] = round(fac["bay"] * (1 + rng.uniform(-0.2, 0.25) * s), 3)
+    fac["floor_height"] = round(fac["floor_height"] * (1 + rng.uniform(-0.1, 0.12) * s), 3)
+    fac["lit"] = round(min(0.9, max(0.05, fac["lit"] + rng.uniform(-0.15, 0.2) * s)), 3)
+    fac["window_light"] = _jitter(rng, fac["window_light"], 0.06 * s)
+    fac["lobby_light"] = _jitter(rng, fac["lobby_light"], 0.05 * s)
+    cant = pz["cantilever"]
+    lo, hi = list(cant["min"]), list(cant["max"])
+    for i in (0, 1):                            # slide and stretch the footprint in plan
+        size = hi[i] - lo[i]
+        shift = rng.uniform(-0.15, 0.15) * size * s
+        grow = size * rng.uniform(-0.15, 0.2) * s
+        lo[i], hi[i] = round(lo[i] + shift, 2), round(lo[i] + shift + max(2.0, size + grow), 2)
+    hi[2] = round(max(lo[2] + 4.0, hi[2] * (1 + rng.uniform(-0.15, 0.15) * s)), 2)
+    cant["min"], cant["max"] = lo, hi
+    pz["trees"] = [[round(x + rng.uniform(-2.5, 2.5) * s, 2), round(y + rng.uniform(-4, 4) * s, 2),
+                    round(h * (1 + rng.uniform(-0.2, 0.2) * s), 2)] for x, y, h in pz["trees"]]
+    g = pz["ground"]
+    g["puddles"] = round(min(0.9, max(0.1, g["puddles"] + rng.uniform(-0.15, 0.15) * s)), 3)
