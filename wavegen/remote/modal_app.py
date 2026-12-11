@@ -51,7 +51,10 @@ class Renderer:
         from wavegen.remote import SourceMismatch, source_hash as running
 
         here = running()                       # the code this container actually runs
-        if expect_source is not None and expect_source != here:
+        if not expect_source:                  # a client from before this check: can't prove its code matches
+            raise SourceMismatch(f"this container runs wavegen {here} and the job sent no source fingerprint; "
+                                 "update this checkout and re-run")
+        if expect_source != here:
             raise SourceMismatch(f"this container runs wavegen {here}, the job expects {expect_source}; "
                                  "a deploy changed the app mid-job: redeploy and re-run")
         import copy

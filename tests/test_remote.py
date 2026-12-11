@@ -344,3 +344,14 @@ def test_a_container_running_other_code_refuses_the_batch(monkeypatch):
     method = modal_app.Renderer._get_user_cls().__dict__["render"]._get_raw_f()   # the plain function
     with pytest.raises(remote.SourceMismatch, match="redeploy"):
         method(object(), {}, [1], expect_source="not-this-code")
+
+
+@pytest.mark.parametrize("sent", [None, ""])
+def test_a_batch_without_a_source_fingerprint_is_refused(sent):
+    pytest.importorskip("modal")
+    from wavegen.remote import modal_app
+    method = modal_app.Renderer._get_user_cls().__dict__["render"]._get_raw_f()
+    with pytest.raises(remote.SourceMismatch, match="no source fingerprint"):
+        method(object(), {}, [1], expect_source=sent)
+    with pytest.raises(remote.SourceMismatch, match="no source fingerprint"):
+        method(object(), {}, [1])                      # an older client's call shape
