@@ -7,6 +7,7 @@ same manifest, the same stale check, frames already on disk are never rendered a
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 from typing import Callable, Iterable
@@ -44,6 +45,35 @@ def _saved_token() -> bool:
     except (OSError, tomllib.TOMLDecodeError):
         return False
     return any(isinstance(p, dict) and p.get("token_id") and p.get("token_secret") for p in profiles.values())
+
+
+APP_NAME = "wave-gen-render"         # the one deployed Modal app every remote job calls into
+DEPLOY_CMD = "python -m wavegen remote deploy"
+
+
+def source_hash(root: Path | None = None) -> str:
+    """A fingerprint of the ``wavegen`` Python source, the files the deployed app runs.
+
+    Stored beside the app at deploy time; a job whose working tree hashes differently stops
+    instead of rendering with old code."""
+    root = Path(root or Path(__file__).resolve().parent.parent)
+    h = hashlib.sha256()
+    for p in sorted(root.rglob("*.py")):
+        if "__pycache__" in p.parts:
+            continue
+        h.update(p.relative_to(root).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def check_deployed(deployed: str | None, local: str | None = None) -> None:
+    """Stop unless the deployed app runs this working tree's ``wavegen`` source."""
+    local = local or source_hash()
+    if deployed is None:
+        raise SystemExit(f"the Modal app '{APP_NAME}' is not deployed yet: run `{DEPLOY_CMD}` once "
+                         "(deploying is free; GPUs bill only while a job renders)")
+    if deployed != local:
+        raise SystemExit(f"the deployed '{APP_NAME}' app runs older wavegen code ({deployed}, this tree is "
+                         f"{local}): run `{DEPLOY_CMD}` to update it, then re-run this command")
 
 
 def batches(frames: list[int], size: int) -> list[list[int]]:

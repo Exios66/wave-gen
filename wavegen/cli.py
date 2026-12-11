@@ -17,7 +17,8 @@
   python -m wavegen presets save keeper --from poolrooms --config out/variants/poolrooms-v3/config.json
 
 Common flags: --preview (fast low-res draft), --set key.path=value (repeatable).
-GPU in the cloud: still, make and presets catalog take --remote modal [--gpu L4] (make: --shards N);
+GPU in the cloud: deploy the Modal app once (python -m wavegen remote deploy; again after code changes),
+then still, make and presets catalog take --remote modal [--gpu L4] (make: --shards N);
 a job estimated over 5 GPU-minutes also needs --yes.
 Inside desktop Blender:  blender -b -P scripts/blender_run.py -- make --preset poolrooms
 """
@@ -108,8 +109,8 @@ def cmd_build(args):
     print(f"saved {args.blend}")
 
 
-def _remote_backend(kind: str, gpu: str):
-    """The GPU backend for ``--remote``; tokens are checked before anything is built or sent."""
+def _modal_app():
+    """``wavegen.remote.modal_app`` once the token and the Modal client are there."""
     from . import remote
     remote.check_tokens()
     try:
@@ -118,7 +119,31 @@ def _remote_backend(kind: str, gpu: str):
         if e.name != "modal":
             raise
         raise SystemExit("wavegen: --remote modal needs the Modal client: pip install -e '.[modal]'") from None
-    return modal_app.backend(gpu)
+    return modal_app
+
+
+def cmd_remote_deploy(args):
+    digest = _modal_app().deploy()
+    from .remote import APP_NAME
+    print(f"deployed {APP_NAME} (wavegen source {digest}); it runs no containers until a job sends work")
+
+
+def cmd_remote_status(args):
+    from . import remote
+    deployed = _modal_app().deployed_hash()
+    local = remote.source_hash()
+    if deployed is None:
+        print(f"{remote.APP_NAME}: not deployed. Run `{remote.DEPLOY_CMD}`.")
+    elif deployed == local:
+        print(f"{remote.APP_NAME}: deployed, up to date with this tree ({local})")
+    else:
+        print(f"{remote.APP_NAME}: deployed with older code ({deployed}; this tree is {local}). "
+              f"Run `{remote.DEPLOY_CMD}`.")
+
+
+def _remote_backend(kind: str, gpu: str):
+    """The GPU backend for ``--remote``; tokens are checked before anything is built or sent."""
+    return _modal_app().backend(gpu)
 
 
 def _render(out_dir, cfg, frames, args, overwrite=False):
@@ -511,6 +536,14 @@ def main(argv: list[str] | None = None):
     q.add_argument("--no-render", action="store_true", help="rewrite the page only, keep existing thumbnails")
     remote_flags(q)
     q.set_defaults(fn=cmd_presets_catalog)
+
+    p = sub.add_parser("remote", help="the deployed Modal app that --remote modal renders on")
+    p.set_defaults(fn=cmd_remote_status)
+    rs = p.add_subparsers(dest="remote_cmd")
+    q = rs.add_parser("deploy", help="deploy or update the wave-gen-render app (free: no GPU runs until a job)")
+    q.set_defaults(fn=cmd_remote_deploy)
+    q = rs.add_parser("status", help="whether the deployed app runs this working tree's code")
+    q.set_defaults(fn=cmd_remote_status)
 
     args = ap.parse_args(argv)
     from .frames import StaleFramesError

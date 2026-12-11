@@ -163,3 +163,75 @@ def test_a_modal_config_without_a_token_is_refused(monkeypatch, tmp_path):
         monkeypatch.delenv(v, raising=False)
     with pytest.raises(SystemExit, match="modal setup"):
         remote.check_tokens()
+
+
+# --- the deployed app: fingerprint, stale-code guard and cancel-on-exit (fakes only, no Modal calls) ---
+
+def test_source_hash_changes_with_the_code_and_ignores_bytecode(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1\n")
+    first = remote.source_hash(tmp_path)
+    (tmp_path / "__pycache__").mkdir()
+    (tmp_path / "__pycache__" / "a.cpython-313.py").write_text("junk")
+    assert remote.source_hash(tmp_path) == first
+    (tmp_path / "a.py").write_text("x = 2\n")
+    assert remote.source_hash(tmp_path) != first
+
+
+def test_jobs_refuse_an_undeployed_or_stale_app():
+    with pytest.raises(SystemExit, match="not deployed"):
+        remote.check_deployed(None, "abc")
+    with pytest.raises(SystemExit, match="older wavegen code"):
+        remote.check_deployed("old", "new")
+    remote.check_deployed("same", "same")
+
+
+class _FakeCall:
+    def __init__(self, batch, log, ready=True):
+        self.batch, self.log, self.ready, self.object_id = batch, log, ready, f"fc-{batch[0]}"
+
+    def get(self, timeout=None):
+        import modal
+        if not self.ready:
+            raise modal.exception.TimeoutError("not yet")
+        return {f: PNG for f in self.batch}
+
+    def cancel(self, terminate_containers=False):
+        self.log.append((self.batch[0], terminate_containers))
+
+
+def _fake_modal(monkeypatch, ready):
+    pytest.importorskip("modal")
+    from wavegen.remote import modal_app
+    cancelled, spawned = [], []
+
+    class Method:
+        def spawn(self, cfg, b):
+            spawned.append(b)
+            return _FakeCall(b, cancelled, ready(b))
+
+    class Instance:
+        render = Method()
+
+    class Cls:
+        def with_options(self, **kw):
+            self.opts = kw
+            return lambda: Instance()
+
+    monkeypatch.setattr(modal_app, "deployed_hash", lambda: remote.source_hash())
+    monkeypatch.setattr(modal_app.modal.Cls, "from_name", staticmethod(lambda app, name: Cls()))
+    monkeypatch.setattr(modal_app, "POLL_S", 0)
+    return modal_app, cancelled, spawned
+
+
+def test_the_deployed_backend_yields_every_batch(monkeypatch):
+    modal_app, cancelled, spawned = _fake_modal(monkeypatch, lambda b: True)
+    out = list(modal_app.backend("L4")({}, [[1, 2], [3]], 2))
+    assert sorted(f for o in out for f in o) == [1, 2, 3] and spawned == [[1, 2], [3]] and cancelled == []
+
+
+def test_stopping_a_job_cancels_every_unfinished_batch(monkeypatch):
+    modal_app, cancelled, spawned = _fake_modal(monkeypatch, lambda b: b[0] == 1)
+    gen = modal_app.backend("L4")({}, [[1, 2], [3, 4], [5]], 2)
+    assert next(gen) == {1: PNG, 2: PNG}
+    gen.close()                                          # what Ctrl-C / SIGTERM / an error does
+    assert sorted(cancelled) == [(3, True), (5, True)]
