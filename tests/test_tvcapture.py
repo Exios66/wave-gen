@@ -1,4 +1,6 @@
 """Undoing a phone recording of a TV: tone map, find the screen, flatten its perspective."""
+import shutil
+
 import numpy as np
 import pytest
 
@@ -126,6 +128,10 @@ def test_hdr_recordings_are_tone_mapped(transfer, tonemapped):
     assert "scale=960:-2" in chain
 
 
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg on PATH")
+
+
+@needs_ffmpeg
 def test_tvref_writes_rectified_references_from_a_recording(tmp_path, capsys):
     import json
     import subprocess
@@ -145,9 +151,71 @@ def test_tvref_writes_rectified_references_from_a_recording(tmp_path, capsys):
         assert got.shape == (540, 960, 3) and got.min() > 0.03
 
 
+@needs_ffmpeg
 def test_a_time_past_the_end_of_the_recording_is_a_clear_error(tmp_path):
     still = tmp_path / "still.jpg"
     tv.save_jpeg(_filmed_tv(WHOLE), still)
     assert tv.decode_frame(still, 0, width=480).shape == (270, 480, 3)
     with pytest.raises(ValueError, match="no frame at 5"):
         tv.decode_frame(still, 5)
+
+
+def _camera_quad(yaw_deg, pitch_deg, f=900.0, w=960, h=540, dist=1.6):
+    """Corners (TL, TR, BR, BL) of a 16:9 screen, 1 unit wide, filmed by a pinhole camera turned by
+    ``yaw``/``pitch``: real perspective, so image edge lengths are not in the screen's proportions."""
+    a, b = np.radians(yaw_deg), np.radians(pitch_deg)
+    ry = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    rx = np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]])
+    corners = np.array([[-0.5, -0.28125, 0], [0.5, -0.28125, 0], [0.5, 0.28125, 0], [-0.5, 0.28125, 0]])
+    world = corners @ (rx @ ry).T + [0, 0, dist]
+    return [(f * x / z + w / 2, f * y / z + h / 2) for x, y, z in world]
+
+
+# a level phone (pitch 0) leaves the focal length unsolvable, so it is a phone's (~70 degrees across);
+# a tilted one gives two vanishing points and the focal length is solved, whatever it is
+@pytest.mark.parametrize("yaw,pitch,f", [(35, 0, 680), (30, 12, 900), (20, -15, 900), (30, 12, 680)])
+def test_rectify_keeps_the_screen_in_proportion_under_strong_perspective(yaw, pitch, f):
+    quad = _camera_quad(yaw, pitch, f=f)
+    img = _filmed_tv(quad)
+    out, xy = tv.rectify(img, tv.find_screen(img), size=(480, 270), return_map=True, black_level=False)
+    uv = _screen_uv(quad, xy)
+    # a 16:9 screen into a 16:9 picture: almost all of it in both directions, not one side cropped
+    assert np.ptp(uv[..., 0]) > 0.93 and np.ptp(uv[..., 1]) > 0.93
+
+
+def test_a_steep_top_or_bottom_does_not_bend_the_side_edges():
+    quad = np.array(_camera_quad(30, 12, f=680))   # the bottom edge drops 80 px across the screen
+    found = tv.find_screen(_filmed_tv(quad)).quad()
+    assert np.abs(found - quad).max() < 1.5
+
+
+def test_frame_whose_first_pixel_bytes_look_like_whitespace_decodes(tmp_path, monkeypatch):
+    import subprocess
+    img = np.full((4, 6, 3), 32, np.uint8)   # 32 is a space, 10 a newline
+    img[0, 0] = (10, 13, 9)
+    ppm = b"P6\n6 4\n255\n" + img.tobytes()
+    monkeypatch.setattr(tv, "_transfer", lambda video: None)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, ppm, b""))
+    got = tv.decode_frame(tmp_path / "x.mp4", 0)
+    assert got.shape == (4, 6, 3)
+    assert np.allclose(got * 255, img, atol=0.01)
+
+
+def test_close_times_get_their_own_reference_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(tv, "decode_frame", lambda video, t, width=1920: _filmed_tv(WHOLE))
+    monkeypatch.setattr(tv, "save_jpeg", lambda img, path: None)
+    found = tv.references(tmp_path / "x.mp4", [1.000001, 1.000002, 4.0], tmp_path)
+    names = [r["path"] for r in found]
+    assert len(set(names)) == 3
+    assert names[2].endswith("tv4.jpg")   # round times keep their short names
+
+
+def test_a_frame_without_a_screen_is_a_clear_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(tv, "decode_frame", lambda video, t, width=1920: np.zeros((540, 960, 3), np.float32))
+    with pytest.raises(ValueError, match="no screen"):
+        tv.references(tmp_path / "x.mp4", [1.0], tmp_path)
+
+
+def test_a_negative_time_is_refused():
+    with pytest.raises(ValueError, match="time"):
+        tv.decode_frame("x.mp4", -1)
