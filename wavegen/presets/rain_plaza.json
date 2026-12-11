@@ -167,7 +167,8 @@
         18.0
       ],
       "lobby_inset": 2.0,
-      "shade": 0.44
+      "shade": 0.44,
+      "lobby_overhang": 4.0
     },
     "trees": [
       [

@@ -291,6 +291,7 @@ DEFAULTS: dict = {
             "enabled": True,
             "min": [-24.0, 4.0, 4.6], "max": [-3.5, 21.0, 18.0],
             "lobby_inset": 2.5,        # the glass lobby sits this far in under the block
+            "lobby_overhang": 0.0,     # and this much further back from the block's front edge only
             "lamp_power": 400.0, "lamp_color": [1.0, 0.75, 0.45],
             "shade": 1.0,              # the block's concrete is the facade colour times this (under 1 = darker)
         },
@@ -609,7 +610,8 @@ def _mutate_plaza(c: dict, rng: random.Random, s: float) -> None:
     inset = cant["lobby_inset"]
     for i in (0, 1):                            # slide and stretch the footprint in plan
         size = hi[i] - lo[i]
-        least = max(2.0, inset * (i + 1) + 1.0)   # the lobby is inset on one side in x, both in y
+        # the lobby is inset on one side in x, both in y, and set back further at the front
+        least = max(2.0, inset * (i + 1) + cant["lobby_overhang"] * i + 1.0)
         shift = rng.uniform(-0.15, 0.15) * size * s
         grow = size * rng.uniform(-0.15, 0.2) * s
         lo[i], hi[i] = round(lo[i] + shift, 2), round(lo[i] + shift + max(least, size + grow), 2)
