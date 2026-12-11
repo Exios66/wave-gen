@@ -36,7 +36,10 @@ def resolve(f: dict, cw: dict) -> tuple[int, int]:
     fh = f["floor_height"]
     bays = int(math.dist(f["start"], f["end"]) // f["bay"])
     lowest = math.ceil(f["ground_floor"] / fh)                      # first storey line with a beam
-    highest = max(lowest, int((f["height"] - fh) // fh))            # the whole window below the roof
+    highest = int((f["height"] - fh) // fh)                         # the whole window below the roof
+    if highest < lowest:
+        raise ValueError(f"plaza.crt_window: the facade ({f['height']} m) has no window over a floor beam "
+                         f"for the CRT to sit on; raise plaza.facade.height or set plaza.crt_window.enabled=false")
     return max(0, min(int(cw["bay"]), bays - 1)), max(lowest, min(int(cw["floor"]), highest))
 
 

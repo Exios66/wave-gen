@@ -124,6 +124,12 @@ def test_crt_window_refuses_a_crt_too_big_for_its_sill():
         _crt("plaza.crt_window.enabled=true", "plaza.crt_window.yaw=-45", "plaza.crt_window.scale=1.4")
 
 
+def test_crt_window_refuses_a_facade_with_no_window_over_a_beam():
+    # 4.2 m of shopfront and one 3.6 m storey up to 7 m: the first beam (7.2 m) is above the roof
+    with pytest.raises(ValueError, match="no window"):
+        _crt("plaza.crt_window.enabled=true", "plaza.facade.height=7")
+
+
 def test_crt_window_needs_a_frame_to_sit_on():
     with pytest.raises(ValueError, match="relief"):
         _crt("plaza.crt_window.enabled=true", "plaza.facade.relief=0")
