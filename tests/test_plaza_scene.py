@@ -181,3 +181,15 @@ def test_weather_streaks_run_down_faces_facing_either_way():
     across = _feeds(nodes["weather_streaks"].inputs["Vector"])
     outs = {name for _, name in across}
     assert {"X", "Y", "Z"} <= outs        # along the face is x or y, whichever varies
+
+
+def test_cantilever_concrete_can_be_darker_than_the_facade():
+    cfg = _build("plaza.cantilever.shade=0.5")
+    nodes = bpy.data.materials["Concrete"].node_tree.nodes
+    base = [n for n in nodes if n.type == "BSDF_PRINCIPLED"][0].inputs["Base Color"].default_value
+    want = [0.5 * v for v in cfg["plaza"]["facade"]["color"]]
+    assert list(base)[:3] == pytest.approx(want, abs=1e-4)
+
+
+def test_cantilever_shade_defaults_to_the_facade_colour():
+    assert config.DEFAULTS["plaza"]["cantilever"]["shade"] == 1.0

@@ -83,7 +83,8 @@ def _cantilever(cfg, col):
     if not c["enabled"]:
         return
     (x0, y0, z0), (x1, y1, z1) = c["min"], c["max"]
-    box("Cantilever", (x0, y0, z0), (x1, y1, z1), col, PM.concrete("Concrete", cfg["plaza"]["facade"]["color"]))
+    shade = [v * c["shade"] for v in cfg["plaza"]["facade"]["color"]]
+    box("Cantilever", (x0, y0, z0), (x1, y1, z1), col, PM.concrete("Concrete", shade))
     i = c["lobby_inset"]
     f = cfg["plaza"]["facade"]
     box("Lobby", (x0 + 0.01, y0 + i, 0.01), (x1 - i, y1 - i, z0 - 0.01), col,

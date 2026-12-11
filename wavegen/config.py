@@ -292,6 +292,7 @@ DEFAULTS: dict = {
             "min": [-24.0, 4.0, 4.6], "max": [-3.5, 21.0, 18.0],
             "lobby_inset": 2.5,        # the glass lobby sits this far in under the block
             "lamp_power": 400.0, "lamp_color": [1.0, 0.75, 0.45],
+            "shade": 1.0,              # the block's concrete is the facade colour times this (under 1 = darker)
         },
         "far_blocks": [[-34.0, 95.0, 14.0, 12.0, 34.0], [-14.0, 110.0, 16.0, 10.0, 26.0]],  # x, y, w, d, h
         "trees": [[8.5, 32.0, 6.0], [-4.5, 46.0, 5.0], [10.0, 58.0, 5.5]],                   # x, y, height
