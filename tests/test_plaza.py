@@ -119,6 +119,11 @@ def math_floor_bays(f):
     return int(math.dist(f["start"], f["end"]) // f["bay"])
 
 
+def test_crt_window_refuses_a_crt_too_big_for_its_sill():
+    with pytest.raises(ValueError, match="foot needs"):
+        _crt("plaza.crt_window.enabled=true", "plaza.crt_window.yaw=-45", "plaza.crt_window.scale=1.4")
+
+
 def test_crt_window_needs_a_frame_to_sit_on():
     with pytest.raises(ValueError, match="relief"):
         _crt("plaza.crt_window.enabled=true", "plaza.facade.relief=0")

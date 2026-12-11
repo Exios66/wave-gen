@@ -341,3 +341,25 @@ def test_crt_window_is_off_in_the_plaza_by_default():
     _build("plaza.crt_window.enabled=false")
     assert "Computer.rig" not in bpy.data.objects
     assert "Facade.crt_window" not in bpy.data.objects
+
+
+def _out_from_glass(names, cfg):
+    """How far the named meshes reach out from the window glass (min, max), in metres."""
+    from wavegen.plaza_crt import place_crt, resolve, window
+    f = cfg["plaza"]["facade"]
+    w = window(f, cfg["camera"]["location"], *resolve(f, place_crt(cfg)["plaza"]["crt_window"]))
+    (sx, sy, _), (nx, ny) = w["sill"], w["out"]
+    dg = bpy.context.evaluated_depsgraph_get()
+    ds = [(q.x - sx) * nx + (q.y - sy) * ny
+          for o in bpy.data.objects if o.type == "MESH" and names(o.name) and not o.name.endswith("Cut")
+          for q in (o.matrix_world @ v.co for v in o.evaluated_get(dg).to_mesh().vertices)]
+    return min(ds), max(ds)
+
+
+@pytest.mark.parametrize("yaw, scale", [(30, 1.2), (0, 1.0), (-40, 1.0)])
+def test_the_window_crt_stays_in_front_of_the_glass_with_its_foot_on_the_beam(yaw, scale):
+    cfg = _build("plaza.crt_window.enabled=true", f"plaza.crt_window.yaw={yaw}", f"plaza.crt_window.scale={scale}")
+    near, _ = _out_from_glass(lambda n: n.startswith("Computer"), cfg)
+    assert near > 0.015                       # clear of the dark pane, which stands 0.5-1.5 cm proud
+    _, foot = _out_from_glass(lambda n: n == "Computer.foot", cfg)
+    assert foot <= cfg["plaza"]["facade"]["relief"]

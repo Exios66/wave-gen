@@ -7,7 +7,12 @@ from __future__ import annotations
 import copy
 import math
 
-SILL_CLEAR = 0.5      # the CRT's housing is 0.48 m deep: the frame's beams must stand out at least this far
+GLASS_CLEAR = 0.025   # the housing's nearest point to the glass (the dark pane stands 0.5-1.5 cm proud)
+# the model's plan in its own frame at scale 1 (x across, y back; the screen looks down -Y), for the
+# default 0.48 m housing; a deeper housing grows back. tests/test_plaza_scene.py checks it against the mesh
+HOUSING = {"x": 0.169, "front": -0.188, "back": 0.300}
+FOOT = {"x": 0.14, "front": -0.11, "back": 0.26}
+DEFAULT_DEPTH = 0.48
 
 
 def window(f: dict, cam, bay: int, floor: int) -> dict:
@@ -42,20 +47,37 @@ def place_crt(cfg: dict) -> dict:
         return cfg
     cfg = copy.deepcopy(cfg)
     f = cfg["plaza"]["facade"]
-    if f["relief"] < SILL_CLEAR:
-        raise ValueError(f"plaza.crt_window needs plaza.facade.relief >= {SILL_CLEAR} m: "
-                         f"the CRT sits on a floor beam (relief is {f['relief']}); "
-                         f"or set plaza.crt_window.enabled=false")
     bay, floor = resolve(f, cw)
     cfg["plaza"]["crt_window"].update(bay=bay, floor=floor)
     w = window(f, cfg["camera"]["location"], bay, floor)
     (x, y, z), (nx, ny) = w["sill"], w["out"]
-    d = f["relief"] / 2                                             # the middle of the beam's top
     cc = cfg["computer"]
+    # the model's screen looks down its -Y: turn that onto the outward normal, then off square
+    rz = math.degrees(math.atan2(nx, -ny)) + float(cw.get("yaw", 0.0))
+    scale = float(cw.get("scale", 1.0))
+    grow = float(cc.get("depth", DEFAULT_DEPTH)) - DEFAULT_DEPTH
+    # set the rig back from the glass until the turned, scaled housing clears it ...
+    near, _ = _reach(HOUSING, grow, rz, scale, (nx, ny))
+    d = GLASS_CLEAR - near
+    # ... and refuse a sill too shallow for the foot to stand on (the head may overhang, as on a desk)
+    _, foot = _reach(FOOT, grow, rz, scale, (nx, ny))
+    if d + foot > f["relief"]:
+        raise ValueError(f"plaza.crt_window: the CRT's foot needs {d + foot:.2f} m of sill, but "
+                         f"plaza.facade.relief is {f['relief']} m; deepen the relief, shrink or turn "
+                         f"the CRT less, or set plaza.crt_window.enabled=false")
     cc["enabled"] = True
     cc["location"] = [x + nx * d, y + ny * d, z]
-    # the model's screen looks down its -Y: turn that onto the outward normal, then off square
-    cc["rotation_z"] = math.degrees(math.atan2(nx, -ny)) + float(cw.get("yaw", 0.0))
-    cc["scale"] = float(cw.get("scale", 1.0))
+    cc["rotation_z"] = rz
+    cc["scale"] = scale
     cc["keyboard"] = {**cc["keyboard"], "enabled": False}
     return cfg
+
+
+def _reach(plan: dict, grow: float, rz: float, scale: float, out) -> tuple[float, float]:
+    """How far a plan rectangle in the model's frame reaches along ``out`` (nearest, farthest),
+    once turned by ``rz`` degrees and scaled, measured from the model's origin."""
+    a = math.radians(rz)
+    ax = (math.cos(a) * out[0] + math.sin(a) * out[1]) * scale      # the model's +X along out
+    ay = (-math.sin(a) * out[0] + math.cos(a) * out[1]) * scale     # the model's +Y along out
+    ds = [px * ax + py * ay for px in (-plan["x"], plan["x"]) for py in (plan["front"], plan["back"] + grow)]
+    return min(ds), max(ds)
