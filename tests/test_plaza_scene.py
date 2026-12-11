@@ -118,3 +118,27 @@ def test_rain_ripples_travel_round_a_circle_not_back_and_forth(plaza):
     other = [e for p, e in exprs.items() if "rain_ripples_orbit" in p]
     assert w and "cos(" in w[0]
     assert other and "sin(" in other[0]   # the second axis of the circle
+
+
+def _build(*sets):
+    cfg = config.load("rain_plaza", ["render.seconds=4", "render.fps=15", *sets])
+    build_scene(cfg)
+    return cfg
+
+
+def test_ripple_depth_sets_how_far_the_ripples_bend_reflections():
+    _build("plaza.ground.ripple_depth=0.06")
+    bump = bpy.data.materials["WetPaving"].node_tree.nodes["rain_ripples_bump"]
+    assert bump.inputs["Distance"].default_value == pytest.approx(0.06)
+
+
+def test_ripple_depth_defaults_to_the_original_centimetre():
+    assert config.DEFAULTS["plaza"]["ground"]["ripple_depth"] == 0.01
+
+
+
+def test_facade_weather_streaks_only_when_asked():
+    _build("plaza.facade.streaks=0.4")
+    assert "weather_streaks" in bpy.data.materials["Facade"].node_tree.nodes
+    _build("plaza.facade.streaks=0.0")
+    assert "weather_streaks" not in bpy.data.materials["Facade"].node_tree.nodes

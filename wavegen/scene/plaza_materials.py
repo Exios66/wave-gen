@@ -86,8 +86,9 @@ def wet_paving(name: str, g: dict, n_frames: int):
                    _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
                          _math(nt, "SUBTRACT", 1.0, puddle)))
     bump = nt.nodes.new("ShaderNodeBump")
+    bump.name = "rain_ripples_bump"
     bump.inputs["Strength"].default_value = g["ripple_strength"]
-    bump.inputs["Distance"].default_value = 0.01
+    bump.inputs["Distance"].default_value = g["ripple_depth"]
     nt.links.new(height, bump.inputs["Height"])
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     nt.links.new(p.outputs[0], out.inputs["Surface"])
@@ -168,6 +169,19 @@ def facade(name: str, f: dict, seed: int):
     mott.inputs["Detail"].default_value = 8.0
     shade = _math(nt, "ADD", 0.75, _math(nt, "MULTIPLY", mott.outputs["Fac"], 0.45))
     shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", reveal, 0.45)))
+    if f.get("streaks", 0.0) > 0:
+        # rain staining: noise stretched tall, so dark runs hang down the face
+        sv = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(_math(nt, "MULTIPLY", x, 4.0), sv.inputs[0])
+        nt.links.new(_math(nt, "MULTIPLY", z, 0.2), sv.inputs[1])
+        sv.inputs[2].default_value = seed * 0.71
+        st = nt.nodes.new("ShaderNodeTexNoise")
+        st.name = "weather_streaks"
+        st.inputs["Scale"].default_value = 1.5
+        st.inputs["Detail"].default_value = 4.0
+        nt.links.new(sv.outputs[0], st.inputs["Vector"])
+        run = _smooth(nt, st.outputs["Fac"], 0.45, 0.65)
+        shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", run, f["streaks"])))
     stone = principled(nt, f["color"], 0.8)
     nt.links.new(_mix_rgb(nt, 1.0, f["color"], shade, "MULTIPLY"), stone.inputs["Base Color"])
     bump = nt.nodes.new("ShaderNodeBump")
