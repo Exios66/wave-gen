@@ -19,6 +19,7 @@ held level. It is placed at the frame border, so only what was filmed is kept.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -159,6 +160,14 @@ def find_screen(img: np.ndarray, threshold: float = 0.06, run: int | None = None
     x_hi = w - 1 if right is None else int(min(right.x_at(0), right.x_at(h - 1))) - run
     bottom = edge(bright.T, False, True, x_lo, x_hi)
     top = edge(bright.T, True, True, x_lo, x_hi)
+    # refit the sides on rows between the top and bottom only: a steep top or bottom edge would
+    # otherwise lend the side scans points that belong to it
+    xs = (0, w - 1)
+    y_lo = 0 if top is None else int(max(top.y_at(x) for x in xs)) + run
+    y_hi = h - 1 if bottom is None else int(min(bottom.y_at(x) for x in xs)) - run
+    if y_hi - y_lo > max(40, h // 10):
+        right = edge(bright, False, False, y_lo, y_hi) if right is not None else None
+        left = edge(bright, True, False, y_lo, y_hi) if left is not None else None
     return Screen(top, bottom, left, right, (h, w))
 
 
@@ -250,13 +259,48 @@ def _window_without_occluders(valid: np.ndarray, luma: np.ndarray, black: float,
     return clear if area(clear) >= keep * area(base) else base
 
 
+def _vanishing_point(a0, a1, b0, b1):
+    """Where lines a0-a1 and b0-b1 meet, or None when they are (nearly) parallel in the image."""
+    h = lambda p: np.array([p[0], p[1], 1.0])
+    v = np.cross(np.cross(h(a0), h(a1)), np.cross(h(b0), h(b1)))
+    span = max(np.abs(np.asarray([a0, a1, b0, b1])).max(), 1.0)
+    return None if abs(v[2]) < 1e-9 * span * span else v[:2] / v[2]
+
+
+def focal_length(quad: np.ndarray, shape: tuple[int, int]) -> float:
+    """The camera's focal length in pixels, from a filmed rectangle: its two vanishing points are
+    perpendicular directions. With an edge pair parallel in the image (or a missing edge) that
+    can't be solved, so fall back to a phone's main camera, about 70 degrees across."""
+    h, w = shape[:2]
+    c = np.array([w / 2, h / 2])
+    default = 0.71 * max(w, h)
+    v1 = _vanishing_point(quad[0], quad[1], quad[3], quad[2])
+    v2 = _vanishing_point(quad[0], quad[3], quad[1], quad[2])
+    if v1 is None or v2 is None:
+        return default
+    f2 = -np.dot(v1 - c, v2 - c)
+    f = np.sqrt(f2) if f2 > 0 else 0.0
+    return f if 0.3 * max(w, h) < f < 5 * max(w, h) else default
+
+
+def panel_aspect(quad: np.ndarray, shape: tuple[int, int], focal: float | None = None) -> float:
+    """Width / height of the real rectangle filmed as ``quad`` (TL, TR, BR, BL). Under perspective
+    the image's edge lengths are not in that proportion; the camera's focal length recovers it."""
+    h, w = shape[:2]
+    f = focal or focal_length(quad, shape)
+    H = homography(np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float), np.asarray(quad, float))
+    Kinv = np.array([[1 / f, 0, -w / (2 * f)], [0, 1 / f, -h / (2 * f)], [0, 0, 1]])
+    m = Kinv @ H
+    return float(np.linalg.norm(m[:, 0]) / np.linalg.norm(m[:, 1]))
+
+
 def rectify(img: np.ndarray, screen: Screen, size: tuple[int, int] = (960, 540), *,
             black_level: bool = True, inset: float = 0.01, return_map: bool = False):
     """The panel as a flat ``size`` (w, h) picture. With ``return_map``, also the source (x, y) of each pixel."""
     h, w = img.shape[:2]
     quad = screen.quad()
     rw = int(round((np.linalg.norm(quad[1] - quad[0]) + np.linalg.norm(quad[2] - quad[3])) / 2))
-    rh = int(round((np.linalg.norm(quad[3] - quad[0]) + np.linalg.norm(quad[2] - quad[1])) / 2))
+    rh = int(round(rw / panel_aspect(quad, (h, w))))  # true proportions, not the image's edge lengths
     H = homography(np.array([[0, 0], [rw, 0], [rw, rh], [0, rh]], float), quad)  # flat -> frame
 
     # which flat pixels were actually filmed (land inside the frame), on a coarse grid
@@ -321,16 +365,20 @@ def _transfer(video: Path) -> str | None:
 
 def decode_frame(video: Path, t: float, width: int = 1920) -> np.ndarray:
     """The frame at ``t`` seconds as SDR float RGB (H, W, 3), upright (ffmpeg applies the rotation flag)."""
+    if not t >= 0:
+        raise ValueError(f"a time in the recording can't be negative, got {t}")
     seek = ["-ss", str(t)] if t > 0 else []  # a seek, even to 0, yields nothing from a single image
     raw = subprocess.run(["ffmpeg", "-v", "error", *seek, "-i", str(video), "-frames:v", "1",
                           "-vf", decode_filter(_transfer(video), width), "-f", "image2pipe",
                           "-vcodec", "ppm", "-"], capture_output=True, check=True).stdout
     if not raw:
         raise ValueError(f"no frame at {t:g}s in {video}")
-    # PPM: P6\n<w> <h>\n<max>\n<bytes>
-    parts = raw.split(maxsplit=4)
-    w, h = int(parts[1]), int(parts[2])
-    return np.frombuffer(parts[4][: w * h * 3], np.uint8).reshape(h, w, 3).astype(np.float32) / 255
+    # PPM: P6\n<w> <h>\n<max>\n<bytes>; exactly one whitespace byte follows <max>, and the
+    # pixel bytes after it may themselves be whitespace values, so don't split them off
+    header = re.match(rb"P6\s+(\d+)\s+(\d+)\s+(\d+)\s", raw)
+    w, h = int(header[1]), int(header[2])
+    data = raw[header.end(): header.end() + w * h * 3]
+    return np.frombuffer(data, np.uint8).reshape(h, w, 3).astype(np.float32) / 255
 
 
 def save_jpeg(img: np.ndarray, path: Path) -> None:
@@ -347,7 +395,10 @@ def references(video: Path, times: list[float], out_dir: Path, size=(960, 540)) 
     for t in times:
         img = decode_frame(video, t)
         scr = find_screen(img)
-        path = Path(out_dir) / f"tv{t:g}.jpg"
+        if all(getattr(scr, k) is None for k in ("top", "bottom", "left", "right")):
+            raise ValueError(f"no screen found at {t}s in {video}: nothing stands out from the dark")
+        stamp = f"{t:g}" if float(f"{t:g}") == t else repr(t)   # tv4.jpg, but 1.000001 and 1.000002 apart
+        path = Path(out_dir) / f"tv{stamp}.jpg"
         save_jpeg(rectify(img, scr, size), path)
         found.append({"t": t, "path": str(path), "black": round(bezel_black(img, scr), 4),
                       "edges": [k for k in ("top", "bottom", "left", "right") if getattr(scr, k) is not None]})
