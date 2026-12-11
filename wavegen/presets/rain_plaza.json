@@ -119,6 +119,13 @@
     ]
   },
   "plaza": {
+    "crt_window": {
+      "enabled": true,
+      "bay": 6,
+      "floor": 2,
+      "yaw": 30.0,
+      "scale": 1.2
+    },
     "ground": {
       "color": [
         0.38,

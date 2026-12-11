@@ -104,3 +104,4 @@
 {"type": "iteration", "target": "plaza", "iter": 100, "status": "discard", "score": 0.7338, "desc": "render.mist 0.3 from 25 m over 120 m"}
 {"type": "iteration", "target": "plaza", "iter": 101, "status": "discard", "score": 0.7333, "desc": "render.mist 0.4 from 35 m over 120 m"}
 {"type": "iteration", "target": "plaza", "iter": 102, "status": "keep", "score": 0.7354, "desc": "render.mist 0.3 from 20 m over 200 m: far blocks sink into the sky (+0.0019 vs 10-bit, holds; user-requested depth)"}
+{"type": "iteration", "target": "plaza", "iter": 103, "status": "keep", "score": 0.7346, "desc": "plaza.crt_window bay 6, floor 2, yaw 30, scale 1.2: the poolrooms CRT and its screensaver on a window sill of the facade, dark office behind, upper right of frame, ~30 px tall at 1080p, in frame all loop (holds, -0.0008; user-requested motif)"}
