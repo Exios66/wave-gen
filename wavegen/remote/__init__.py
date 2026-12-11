@@ -23,12 +23,27 @@ _EXT = {"PNG": "png", "JPEG": "jpg", "OPEN_EXR": "exr"}
 
 
 def check_tokens() -> None:
-    """Stop with a plain message when Modal has no credentials, before any scene work."""
+    """Stop with a plain message when Modal has no credentials, before any scene work.
+
+    Modal reads a token from the environment or from the file ``modal setup`` writes
+    (``~/.modal.toml``, or ``MODAL_CONFIG_PATH``); either will do."""
+    if all(os.environ.get(v) for v in TOKEN_VARS) or _saved_token():
+        return
     missing = [v for v in TOKEN_VARS if not os.environ.get(v)]
-    if missing:
-        raise SystemExit(
-            f"Modal needs {' and '.join(TOKEN_VARS)} in the environment (missing: {', '.join(missing)}). "
-            "Create a token at modal.com (Settings > API Tokens) and add both as environment variables.")
+    raise SystemExit(
+        f"Modal has no token: run `modal setup`, or set {' and '.join(TOKEN_VARS)} in the environment "
+        f"(missing: {', '.join(missing)}). Tokens are at modal.com, Settings > API Tokens.")
+
+
+def _saved_token() -> bool:
+    """Whether the Modal config file holds a profile with both halves of a token."""
+    import tomllib
+    path = Path(os.environ.get("MODAL_CONFIG_PATH") or Path.home() / ".modal.toml")
+    try:
+        profiles = tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    return any(isinstance(p, dict) and p.get("token_id") and p.get("token_secret") for p in profiles.values())
 
 
 def batches(frames: list[int], size: int) -> list[list[int]]:

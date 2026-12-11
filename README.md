@@ -165,7 +165,7 @@ this machine. Audio, the grade and encoding still run locally.
 
 ```bash
 pip install -e '.[modal]'
-export MODAL_TOKEN_ID=...  MODAL_TOKEN_SECRET=...      # modal.com > Settings > API Tokens
+modal setup                     # or export MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=... (modal.com > Settings > API Tokens)
 python -m wavegen still --remote modal --preset palm_solarium -o out/still.png        # an L4 by default
 python -m wavegen make  --remote modal --shards 8 --yes --preset poolrooms -o out/poolrooms
 ```

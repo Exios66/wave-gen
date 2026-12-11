@@ -82,7 +82,8 @@ def test_nothing_to_render_makes_no_gpu_call(tmp_path, fake_backend):
     assert fake_backend.calls == [[1]]
 
 
-def test_missing_modal_tokens_are_named(monkeypatch):
+def test_missing_modal_tokens_are_named(monkeypatch, tmp_path):
+    monkeypatch.setenv("MODAL_CONFIG_PATH", str(tmp_path / "none.toml"))
     monkeypatch.setenv("MODAL_TOKEN_SECRET", "x")
     monkeypatch.delenv("MODAL_TOKEN_ID", raising=False)
     with pytest.raises(SystemExit, match="MODAL_TOKEN_ID.*MODAL_TOKEN_SECRET"):
@@ -142,3 +143,23 @@ def test_a_big_remote_make_needs_yes(tmp_path, cli_backend):
     with pytest.raises(SystemExit, match="--yes"):
         cli.main(["make", "--remote", "modal", "-o", str(tmp_path / "run")])
     assert cli_backend.calls == []
+
+
+def test_a_token_saved_by_modal_setup_passes(monkeypatch, tmp_path):
+    # `modal setup` writes the token to ~/.modal.toml (or MODAL_CONFIG_PATH), not the environment
+    cfg = tmp_path / "modal.toml"
+    cfg.write_text('[me]\ntoken_id = "ak-x"\ntoken_secret = "as-x"\nactive = true\n')
+    monkeypatch.setenv("MODAL_CONFIG_PATH", str(cfg))
+    for v in remote.TOKEN_VARS:
+        monkeypatch.delenv(v, raising=False)
+    remote.check_tokens()
+
+
+def test_a_modal_config_without_a_token_is_refused(monkeypatch, tmp_path):
+    cfg = tmp_path / "modal.toml"
+    cfg.write_text('[me]\nactive = true\n')
+    monkeypatch.setenv("MODAL_CONFIG_PATH", str(cfg))
+    for v in remote.TOKEN_VARS:
+        monkeypatch.delenv(v, raising=False)
+    with pytest.raises(SystemExit, match="modal setup"):
+        remote.check_tokens()

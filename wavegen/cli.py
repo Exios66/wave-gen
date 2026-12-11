@@ -394,7 +394,7 @@ def main(argv: list[str] | None = None):
         p.add_argument("--engine", type=str.lower, choices=["cycles", "eevee"])
 
     def remote_flags(p, shards=False):
-        p.add_argument("--remote", choices=["modal"], help="render on cloud GPUs (needs MODAL_TOKEN_ID/_SECRET)")
+        p.add_argument("--remote", choices=["modal"], help="render on cloud GPUs (needs a Modal token: `modal setup` or MODAL_TOKEN_ID/_SECRET)")
         p.add_argument("--gpu", default="L4", help="cloud GPU type for --remote (default: L4)")
         p.add_argument("--yes", action="store_true", help="run a --remote job estimated over 5 GPU-minutes")
         if shards:

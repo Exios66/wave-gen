@@ -1,7 +1,7 @@
 """Render wave-gen frames on Modal GPUs. Imported only for ``--remote modal``.
 
     pip install -e '.[modal]'
-    export MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=...      # a token from modal.com, Settings > API Tokens
+    modal setup                    # or MODAL_TOKEN_ID / MODAL_TOKEN_SECRET from modal.com, Settings > API Tokens
     python -m wavegen still --remote modal --preset poolrooms -o out/still.png
 
 The container runs the same ``bpy`` 5.3 wheel as local renders and gets the local ``wavegen``
