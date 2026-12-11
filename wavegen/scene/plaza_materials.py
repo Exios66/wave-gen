@@ -71,8 +71,17 @@ def wet_paving(name: str, g: dict, n_frames: int):
     rip.noise_dimensions = "4D"
     rip.inputs["Scale"].default_value = g["ripple_scale"]
     rip.inputs["Detail"].default_value = 1.0
-    nt.links.new(geo.outputs["Position"], rip.inputs["Vector"])
+    # W and the orbit's z trace a circle together, so the ripples keep moving
+    # one way round instead of swinging back over the same path.
+    orbit = nt.nodes.new("ShaderNodeCombineXYZ")
+    orbit.name = "rain_ripples_orbit"
+    moved = nt.nodes.new("ShaderNodeVectorMath")
+    moved.operation = "ADD"
+    nt.links.new(geo.outputs["Position"], moved.inputs[0])
+    nt.links.new(orbit.outputs["Vector"], moved.inputs[1])
+    nt.links.new(moved.outputs["Vector"], rip.inputs["Vector"])
     drive(nt, 'nodes["rain_ripples"].inputs["W"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "cos"))
+    drive(nt, 'nodes["rain_ripples_orbit"].inputs["Z"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "sin"))
     height = _math(nt, "ADD", _math(nt, "MULTIPLY", rip.outputs["Fac"], _math(nt, "MULTIPLY", puddle, 1.0)),
                    _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
                          _math(nt, "SUBTRACT", 1.0, puddle)))

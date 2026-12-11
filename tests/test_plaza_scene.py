@@ -86,3 +86,35 @@ def test_bollard_tops_glow_where_they_can_be_seen(plaza):
     body = [f for f in o.data.polygons if f.material_index != glow]
     assert top(lit) == pytest.approx(b["height"], abs=0.01)   # the glowing cap is the top of the bollard
     assert top(body) < top(lit)                                # not buried inside the body
+
+
+def _bounds(name):
+    o = bpy.data.objects[name]
+    pts = [o.matrix_world @ v.co for v in o.data.vertices]
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+def test_soffit_lamp_hangs_on_the_courtyard_side_of_the_lobby(plaza):
+    # the camera looks up +y from the courtyard: the lamp must sit between it and the glass
+    (lx0, ly0, _), _ = _bounds("Lobby")
+    (cx0, cy0, _), (cx1, _, cz0) = _bounds("Cantilever")[0], _bounds("Cantilever")[1]
+    for name in ("Lobby.lamp", "Lobby.lampshade"):
+        x, y, _ = bpy.data.objects[name].location
+        assert cy0 < y < ly0, name
+        assert cx0 < x < cx1, name
+
+
+def test_lobby_does_not_share_faces_with_the_soffit_or_the_ground(plaza):
+    (_, _, lz0), (_, _, lz1) = _bounds("Lobby")
+    (_, _, cz0), _ = _bounds("Cantilever")
+    assert lz0 > 0.0                    # the ground's top is z = 0
+    assert lz1 < cz0                    # the cantilever's underside
+
+
+def test_rain_ripples_travel_round_a_circle_not_back_and_forth(plaza):
+    nt = bpy.data.materials["WetPaving"].node_tree
+    exprs = {fc.data_path: fc.driver.expression for fc in nt.animation_data.drivers}
+    w = [e for p, e in exprs.items() if "rain_ripples" in p and "W" in p]
+    other = [e for p, e in exprs.items() if "rain_ripples_orbit" in p]
+    assert w and "cos(" in w[0]
+    assert other and "sin(" in other[0]   # the second axis of the circle
