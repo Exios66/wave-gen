@@ -235,3 +235,27 @@ def test_stopping_a_job_cancels_every_unfinished_batch(monkeypatch):
     assert next(gen) == {1: PNG, 2: PNG}
     gen.close()                                          # what Ctrl-C / SIGTERM / an error does
     assert sorted(cancelled) == [(3, True), (5, True)]
+
+
+def test_a_local_emblem_font_travels_to_the_container(tmp_path, fake_backend):
+    font = tmp_path / "Brand.ttf"
+    font.write_bytes(b"fontdata")
+    cfg = config.load("poolrooms", ["render.seconds=0.1", f'computer.emblem.font="{font}"'])
+    sent = remote.pack_local_files(cfg)
+    assert cfg["computer"]["emblem"]["font"] == str(font) and "_remote_files" not in cfg   # caller's cfg untouched
+    remote_cfg = remote.unpack_local_files(sent, tmp_path / "container")
+    landed = remote_cfg["computer"]["emblem"]["font"]
+    assert landed != str(font) and landed.endswith("Brand.ttf") and open(landed, "rb").read() == b"fontdata"
+    assert "_remote_files" not in remote_cfg
+
+
+def test_a_missing_font_stops_before_any_gpu_call(tmp_path, fake_backend):
+    cfg = config.load("poolrooms", ["render.seconds=0.1", f'computer.emblem.font="{tmp_path / "nope.ttf"}"'])
+    with pytest.raises(SystemExit, match="not a file"):
+        remote.render_frames_remote(tmp_path / "f", cfg, None, fake_backend, confirmed=True)
+    assert fake_backend.calls == []
+
+
+def test_a_config_without_local_files_is_sent_unchanged():
+    cfg = _short()
+    assert remote.pack_local_files(cfg) == cfg

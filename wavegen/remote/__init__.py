@@ -76,6 +76,48 @@ def check_deployed(deployed: str | None, local: str | None = None) -> None:
                          f"{local}): run `{DEPLOY_CMD}` to update it, then re-run this command")
 
 
+# config keys that name a file on this machine: (section, ..., key). The remote container gets
+# the file's bytes with the config, since it can't see local paths.
+LOCAL_FILE_KEYS = [("computer", "emblem", "font")]
+_PACKED = "_remote_files"
+
+
+def pack_local_files(cfg: dict) -> dict:
+    """A copy of ``cfg`` carrying the bytes of every local file it names, for a remote container."""
+    import copy
+    cfg = copy.deepcopy(cfg)
+    packed = {}
+    for keys in LOCAL_FILE_KEYS:
+        node = cfg
+        for k in keys[:-1]:
+            node = node.get(k) or {}
+        path = node.get(keys[-1])
+        if not path:
+            continue
+        p = Path(path).expanduser()
+        if not p.is_file():
+            raise SystemExit(f"{'.'.join(keys)} names {path}, which is not a file on this machine")
+        packed[".".join(keys)] = (p.name, p.read_bytes())
+    if packed:
+        cfg[_PACKED] = packed
+    return cfg
+
+
+def unpack_local_files(cfg: dict, into: Path) -> dict:
+    """Inside the container: write the packed files under ``into`` and point ``cfg`` at them."""
+    packed = cfg.pop(_PACKED, None) or {}
+    for i, (dotted, (name, data)) in enumerate(sorted(packed.items())):
+        dest = Path(into) / str(i) / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+        *path, key = dotted.split(".")
+        node = cfg
+        for k in path:
+            node = node[k]
+        node[key] = str(dest)
+    return cfg
+
+
 def batches(frames: list[int], size: int) -> list[list[int]]:
     """``frames`` in order, in contiguous batches of at most ``size``: one GPU call each."""
     size = max(1, size)
@@ -116,7 +158,7 @@ def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: 
     if not todo:
         return [path[f] for f in frames]
     want = set(todo)
-    for images in backend(cfg, batches(todo, batch), max(1, shards)):
+    for images in backend(pack_local_files(cfg), batches(todo, batch), max(1, shards)):
         for f, data in images.items():
             if f not in want:
                 raise RuntimeError(f"the remote render returned frame {f}, which was not asked for")

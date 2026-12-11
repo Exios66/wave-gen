@@ -13,7 +13,8 @@ shuts down ``SCALEDOWN_S`` seconds after its last batch.
 The deploy stores a fingerprint of the source (:func:`wavegen.remote.source_hash`) in a Modal
 Dict; a job from a working tree that hashes differently stops and asks for a redeploy, so a
 render never silently uses old code. Each job receives the fully resolved config, so private
-presets and ``--set`` overrides need no extra plumbing.
+presets and ``--set`` overrides need no extra plumbing; local files the config names (a custom
+emblem font) travel with it as bytes (:func:`wavegen.remote.pack_local_files`).
 """
 from __future__ import annotations
 
@@ -50,14 +51,15 @@ class Renderer:
 
         import bpy
 
+        from wavegen.remote import unpack_local_files
         from wavegen.scene import build_scene, render_frames
 
-        cfg = copy.deepcopy(cfg)
-        cfg["render"]["device"] = "GPU"
-        build_scene(cfg)
-        if bpy.context.scene.render.engine == "CYCLES" and bpy.context.scene.cycles.device != "GPU":
-            raise RuntimeError("Blender found no GPU in this container; refusing to bill GPU time for a CPU render")
         with tempfile.TemporaryDirectory() as tmp:
+            cfg = unpack_local_files(copy.deepcopy(cfg), Path(tmp) / "files")   # e.g. a custom emblem font
+            cfg["render"]["device"] = "GPU"
+            build_scene(cfg)
+            if bpy.context.scene.render.engine == "CYCLES" and bpy.context.scene.cycles.device != "GPU":
+                raise RuntimeError("Blender found no GPU in this container; refusing to bill GPU time for a CPU render")
             paths = render_frames(Path(tmp) / "frames", cfg, frames, overwrite=True)
             return {f: p.read_bytes() for f, p in zip(frames, paths)}
 
