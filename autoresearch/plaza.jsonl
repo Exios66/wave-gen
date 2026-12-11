@@ -83,3 +83,10 @@
 {"type": "iteration", "target": "plaza", "iter": 80, "status": "discard", "score": 0.7271, "desc": "lobby_overhang 3"}
 {"type": "iteration", "target": "plaza", "iter": 81, "status": "discard", "score": 0.7249, "desc": "lobby_overhang 5"}
 {"type": "iteration", "target": "plaza", "iter": 82, "status": "discard", "score": 0.7253, "desc": "lobby_overhang 4 + lobby_inset 3"}
+{"type": "iteration", "target": "plaza", "iter": 83, "status": "discard", "score": 0.7272, "desc": "cantilever.lamp_power 650"}
+{"type": "iteration", "target": "plaza", "iter": 84, "status": "discard", "score": 0.7265, "desc": "cantilever.lamp_power 250"}
+{"type": "iteration", "target": "plaza", "iter": 85, "status": "discard", "score": 0.7271, "desc": "cantilever.lamp_color [1,0.6,0.3]"}
+{"type": "iteration", "target": "plaza", "iter": 86, "status": "discard", "score": 0.725, "desc": "camera z 1.7 -> 1.4"}
+{"type": "iteration", "target": "plaza", "iter": 87, "status": "discard", "score": 0.7165, "desc": "camera z 1.4, target z 2.9"}
+{"type": "iteration", "target": "plaza", "iter": 88, "status": "discard", "score": 0.7136, "desc": "camera.lens 22"}
+{"type": "note", "target": "plaza", "desc": "underside round stopped at the plateau: nine tries after the overhang keep, none above 0.7283"}
