@@ -17,6 +17,9 @@
   python -m wavegen presets save keeper --from poolrooms --config out/variants/poolrooms-v3/config.json
 
 Common flags: --preview (fast low-res draft), --set key.path=value (repeatable).
+GPU in the cloud: deploy the Modal app once (python -m wavegen remote deploy; again after code changes),
+then still, make and presets catalog take --remote modal [--gpu L4] (make: --shards N);
+a job estimated over 5 GPU-minutes also needs --yes.
 Inside desktop Blender:  blender -b -P scripts/blender_run.py -- make --preset poolrooms
 """
 from __future__ import annotations
@@ -106,14 +109,67 @@ def cmd_build(args):
     print(f"saved {args.blend}")
 
 
+def _modal_app():
+    """``wavegen.remote.modal_app`` once the token and the Modal client are there."""
+    from . import remote
+    remote.check_tokens()
+    try:
+        from .remote import modal_app
+    except ModuleNotFoundError as e:
+        if e.name != "modal":
+            raise
+        raise SystemExit("wavegen: --remote modal needs the Modal client: pip install -e '.[modal]'") from None
+    return modal_app
+
+
+def cmd_remote_deploy(args):
+    digest = _modal_app().deploy()
+    from .remote import APP_NAME
+    print(f"deployed {APP_NAME} (wavegen source {digest}); it runs no containers until a job sends work")
+
+
+def cmd_remote_status(args):
+    from . import remote
+    deployed = _modal_app().deployed_hash()
+    local = remote.source_hash()
+    if deployed is None:
+        print(f"{remote.APP_NAME}: not deployed. Run `{remote.DEPLOY_CMD}`.")
+    elif deployed == local:
+        print(f"{remote.APP_NAME}: deployed, up to date with this tree ({local})")
+    else:
+        print(f"{remote.APP_NAME}: deployed with older code ({deployed}; this tree is {local}). "
+              f"Run `{remote.DEPLOY_CMD}`.")
+
+
+def _remote_backend(kind: str, gpu: str):
+    """The GPU backend for ``--remote``; tokens are checked before anything is built or sent."""
+    return _modal_app().backend(gpu)
+
+
+def _render(out_dir, cfg, frames, args, overwrite=False):
+    """Render locally (the scene is already built) or, with --remote, on cloud GPUs."""
+    if getattr(args, "remote", None):
+        from .remote import DEFAULT_MAX_USD, render_frames_remote
+        return render_frames_remote(out_dir, cfg, frames, _remote_backend(args.remote, args.gpu),
+                                    shards=getattr(args, "shards", 1), overwrite=overwrite,
+                                    confirmed=getattr(args, "yes", False),
+                                    max_usd=getattr(args, "max_usd", DEFAULT_MAX_USD))
+    from .scene import render_frames
+    return render_frames(out_dir, cfg, frames, overwrite=overwrite)
+
+
 def cmd_still(args):
-    from .scene import build_scene, render_frames
     cfg = _cfg(args)
-    build_scene(cfg, args.blend)
+    if getattr(args, "remote", None):
+        from .remote import check_tokens
+        check_tokens()                                    # fail on missing tokens before any work
+    else:
+        from .scene import build_scene
+        build_scene(cfg, args.blend)
     out = Path(args.out)
     tmp = out.parent / f".{out.stem}_tmp"
     shutil.rmtree(tmp, ignore_errors=True)
-    [p] = render_frames(tmp, cfg, _frames(str(_default_frame(args.frame, cfg)), cfg), overwrite=True)
+    [p] = _render(tmp, cfg, _frames(str(_default_frame(args.frame, cfg)), cfg), args, overwrite=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(p), out.with_suffix(p.suffix))
     shutil.rmtree(tmp, ignore_errors=True)
@@ -169,13 +225,17 @@ def cmd_post(args):
     print(f"wrote {post.assemble(args.frames_dir, args.out, cfg, args.stems, args.audio_mix)}")
 
 
-def _make(cfg, out: Path, frames=None, blend=True, overwrite=False, audio_mix="bed"):
+def _make(cfg, out: Path, frames=None, blend=True, overwrite=False, audio_mix="bed", args=None):
     from . import audio, post
-    from .scene import build_scene, render_frames
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(json.dumps(cfg, indent=2))
-    build_scene(cfg, out / f"{cfg['name']}.blend" if blend else None)
-    render_frames(out / "frames", cfg, frames, overwrite=overwrite)
+    if getattr(args, "remote", None):
+        from .remote import check_tokens
+        check_tokens()                                    # no local scene: the frames come from the cloud
+    else:
+        from .scene import build_scene
+        build_scene(cfg, out / f"{cfg['name']}.blend" if blend else None)
+    _render(out / "frames", cfg, frames, args, overwrite=overwrite)
     if frames is not None:
         print(post_hint(out))
         return
@@ -189,7 +249,8 @@ def _make(cfg, out: Path, frames=None, blend=True, overwrite=False, audio_mix="b
 
 def cmd_make(args):
     cfg = _cfg(args)
-    _make(cfg, Path(args.out), _frames(args.frames, cfg), overwrite=args.overwrite, audio_mix=args.audio_mix)
+    _make(cfg, Path(args.out), _frames(args.frames, cfg), overwrite=args.overwrite, audio_mix=args.audio_mix,
+          args=args)
 
 
 def cmd_extend(args):
@@ -267,10 +328,13 @@ def cmd_presets_catalog(args):
     thumbs.mkdir(parents=True, exist_ok=True)
     ents = catalog.entries()
     if not args.no_render:
+        per_still = args.max_usd / max(1, len(ents))     # --max-usd caps the whole catalog, not each still
         for e in ents:
             still = thumbs / f"{e['name']}.png"
             ns = argparse.Namespace(preset=e["name"], set=CATALOG_SETS, frame=None, out=str(still),
-                                    blend=None, preview=False, seconds=None, engine=None)
+                                    blend=None, preview=False, seconds=None, engine=None,
+                                    remote=args.remote, gpu=args.gpu, yes=args.yes,
+                                    max_usd=per_still)
             cmd_still(ns)
             graded = lookdev.grade_still(still, thumbs / f"{e['name']}_graded.png", _cfg(ns))
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(graded), "-q:v", "3",
@@ -357,6 +421,18 @@ def main(argv: list[str] | None = None):
         p.add_argument("--seconds", type=_seconds, help="loop length, above zero")
         p.add_argument("--engine", type=str.lower, choices=["cycles", "eevee"])
 
+    def remote_flags(p, shards=False):
+        from .remote import DEFAULT_MAX_USD
+        p.add_argument("--remote", choices=["modal"], help="render on cloud GPUs (needs a Modal token: `modal setup` or MODAL_TOKEN_ID/_SECRET)")
+        p.add_argument("--gpu", default="L4", help="cloud GPU type for --remote (default: L4)")
+        p.add_argument("--yes", action="store_true", help="run a --remote job estimated over 5 GPU-minutes")
+        p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD, metavar="USD",
+                       help=f"--remote: never spend more than this, worst case (GPU, CPU and memory; "
+                            f"default: ${DEFAULT_MAX_USD:.2f}). The job won't start if it could cost more, "
+                            "and stops when its spend reaches it")
+        if shards:
+            p.add_argument("--shards", type=int, default=1, help="--remote: GPUs rendering at once (default: 1)")
+
     p = sub.add_parser("analyze", help="analyse a reference video")
     p.add_argument("video")
     p.add_argument("-o", "--out", default="out/analysis")
@@ -372,6 +448,7 @@ def main(argv: list[str] | None = None):
     p.add_argument("--frame", type=int, help="default: 90, or the last frame of a shorter loop")
     p.add_argument("--blend")
     p.add_argument("-o", "--out", default="out/still.png")
+    remote_flags(p)
     p.set_defaults(fn=cmd_still)
 
     p = sub.add_parser("render", help="render frames")
@@ -403,6 +480,7 @@ def main(argv: list[str] | None = None):
     p.add_argument("--overwrite", action="store_true", help="discard frames from a different config")
     p.add_argument("--audio-mix", choices=["bed", "full"], default="bed")
     p.add_argument("-o", "--out", default="out/poolrooms")
+    remote_flags(p, shards=True)
     p.set_defaults(fn=cmd_make)
 
     p = sub.add_parser("extend", help="repeat a finished loop to a long video (e.g. 1h) without re-encoding video")
@@ -464,7 +542,16 @@ def main(argv: list[str] | None = None):
     q = ps.add_parser("catalog", help="write PRESETS.md with a rendered thumbnail per preset")
     q.add_argument("--out", default="docs", help="folder for PRESETS.md and presets/ thumbnails (default: docs)")
     q.add_argument("--no-render", action="store_true", help="rewrite the page only, keep existing thumbnails")
+    remote_flags(q)
     q.set_defaults(fn=cmd_presets_catalog)
+
+    p = sub.add_parser("remote", help="the deployed Modal app that --remote modal renders on")
+    p.set_defaults(fn=cmd_remote_status)
+    rs = p.add_subparsers(dest="remote_cmd")
+    q = rs.add_parser("deploy", help="deploy or update the wave-gen-render app (free: no GPU runs until a job)")
+    q.set_defaults(fn=cmd_remote_deploy)
+    q = rs.add_parser("status", help="whether the deployed app runs this working tree's code")
+    q.set_defaults(fn=cmd_remote_status)
 
     args = ap.parse_args(argv)
     from .frames import StaleFramesError

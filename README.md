@@ -158,6 +158,46 @@ a modern GPU that is roughly 5–20 s per frame. On a 4-core CPU it takes severa
 minutes per frame, so use `--preview` or `--engine eevee` (GPU) for
 iteration. Setting `atmosphere.haze_density=0` is the biggest single speed-up.
 
+### Render on Modal GPUs
+
+`still`, `make` and `presets catalog` can render on [Modal](https://modal.com) GPUs instead of
+this machine. Audio, the grade and encoding still run locally.
+
+Every job runs on one deployed Modal app, `wave-gen-render`. Deploy it once, and again whenever
+you change `wavegen` code:
+
+```bash
+pip install -e '.[modal]'           # behind an HTTP proxy also: pip install 'modal[api-proxy-support]'
+modal setup                         # or export MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=... (modal.com > Settings > API Tokens)
+python -m wavegen remote deploy     # free: the app runs no containers until a job sends it work
+python -m wavegen remote status     # is the deployed app running this tree's code?
+python -m wavegen still --remote modal --preset palm_solarium -o out/still.png        # an L4 by default
+python -m wavegen make  --remote modal --shards 8 --yes --preset poolrooms -o out/poolrooms
+```
+
+- Jobs call the deployed app; they don't create apps of their own. GPUs bill only while frames
+  render, and each container shuts down 60 s after its last batch.
+- A job stops if the deployed app runs different `wavegen` code than your working tree and asks
+  you to run `remote deploy`, so a render never uses stale code.
+- Ctrl-C, SIGTERM or an error cancels every unfinished batch and stops its containers.
+- The container gets the fully resolved config, so private presets and `--set` overrides work as
+  they do locally.
+- `--shards N` renders on up to N GPUs at once; `--gpu` picks the type (default `L4`).
+- Frames land in the usual frames folder with its manifest, so an interrupted job resumes and pays
+  only for the frames still missing. Frames come back a batch (8) at a time, so stopping a job
+  mid-batch discards that batch's work.
+- A job estimated over 5 GPU-minutes prints its estimate and stops unless you pass `--yes`.
+- `--max-usd` caps what a job can spend (default $1.00). Before starting, the job works out its
+  worst case: render time plus, per container, a cold start and the idle minute before it shuts
+  down, at the GPU's list price plus the container's CPU and memory limits. If that is over the cap
+  it doesn't start. While it runs, a meter charges every container for all the time since the job
+  began. When that bound reaches the cap, the job cancels the unfinished batches and keeps the
+  frames that landed; re-run with a higher cap to finish. `presets catalog` splits the cap across
+  its stills. The prices are in `wavegen/remote/__init__.py` (Modal's list prices, read
+  2026-12-11); update them if Modal's change. An L4 container costs at most about $1.06 an hour,
+  a T4 about $0.86.
+- GPU and CPU renders differ very slightly, so compare scores only within one device.
+
 ## Tests
 
 ```bash

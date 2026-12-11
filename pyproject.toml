@@ -8,6 +8,7 @@ dependencies = ["numpy>=1.24"]
 [project.optional-dependencies]
 blender = ["bpy>=5.0,<6"]   # pip bpy wheels track one Python version each (5.x -> CPython 3.13)
 dev = ["pytest>=8"]
+modal = ["modal>=1.7"]       # --remote modal: render on Modal GPUs
 
 [project.scripts]
 wavegen = "wavegen.cli:main"

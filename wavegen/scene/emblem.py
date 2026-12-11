@@ -94,7 +94,7 @@ def _render_text(ec: dict, path: Path) -> None:
     curve = bpy.data.curves.new("EmblemText", "FONT")
     curve.body = ec.get("text", "WAVE GEN")
     if ec.get("font"):
-        curve.font = bpy.data.fonts.load(ec["font"])  # else Blender's built-in font
+        curve.font = bpy.data.fonts.load(str(Path(ec["font"]).expanduser()))  # else Blender's built-in font
     curve.align_x, curve.align_y = "CENTER", "CENTER"
     curve.shear = 0.28                               # italic
     curve.size = 1.0
