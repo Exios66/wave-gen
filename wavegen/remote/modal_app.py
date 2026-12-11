@@ -35,7 +35,6 @@ image = (
     .apt_install("libegl1", "libgl1-mesa-dri", "libxi6", "libxkbcommon0", "libsm6", "libxrender1",
                  "libxxf86vm1", "libxfixes3", "ffmpeg")
     .pip_install("bpy==5.3.0", "numpy>=1.24")
-    .env({"WAVEGEN_CACHE": "/tmp/wavegen-cache"})
     .add_local_python_source("wavegen")
 )
 app = modal.App(APP_NAME, image=image)
