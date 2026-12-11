@@ -148,7 +148,12 @@
         0.09
       ],
       "lobby_strength": 0.9,
-      "streaks": 0.6
+      "streaks": 0.6,
+      "lit": 0.5,
+      "window": [
+        0.7,
+        0.6
+      ]
     },
     "cantilever": {
       "min": [
