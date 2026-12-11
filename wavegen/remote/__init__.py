@@ -16,6 +16,8 @@ from ..frames import loop_frame_count, part_path, prepare_frames_dir, usable_fra
 
 # (resolved config, batches of frame numbers, how many GPUs may run at once) -> the images of each
 # batch, yielded as batches finish (in any order), so finished frames land while the rest render.
+# A backend may also carry a ``preflight()`` that raises SystemExit when it can't run the job; it
+# is called before the frames folder is touched.
 Backend = Callable[[dict, list[list[int]], int], Iterable[dict[int, bytes]]]
 
 TOKEN_VARS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
@@ -143,22 +145,28 @@ def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: 
     estimated above ``budget_minutes`` of GPU time stops unless ``confirmed``.
     """
     out_dir = Path(out_dir).resolve()
-    prepare_frames_dir(out_dir, cfg, overwrite)          # refuses a stale folder before any GPU call
     if frames is None:
         frames = list(range(1, loop_frame_count(cfg) + 1))
     ext = _EXT.get(cfg["render"].get("format", "PNG"), "png")
     path = {f: out_dir / f"frame_{f:05d}.{ext}" for f in frames}
-    todo = [f for f in frames if not usable_frame(path[f])]
+    # Every check that can stop the job runs before the folder is touched, so --overwrite never
+    # deletes frames for a job that then refuses to start.
+    todo = list(frames) if overwrite else [f for f in frames if not usable_frame(path[f])]
     minutes = estimate_gpu_minutes(len(todo), cfg)
     if todo:
         print(f"[wavegen] remote: {len(todo)} frame(s) to render, about {minutes:.1f} GPU-minutes", flush=True)
     if minutes > budget_minutes and not confirmed:
         raise SystemExit(f"this job is about {minutes:.1f} GPU-minutes ({len(todo)} frames), over the "
                          f"{budget_minutes:g}-minute budget; pass --yes to run it")
+    sent = pack_local_files(cfg)                         # a missing local file stops here
+    preflight = getattr(backend, "preflight", None)      # e.g. is the deployed app current?
+    if todo and preflight:
+        preflight()
+    prepare_frames_dir(out_dir, cfg, overwrite)          # refuses a stale folder before any GPU call
     if not todo:
         return [path[f] for f in frames]
     want = set(todo)
-    for images in backend(pack_local_files(cfg), batches(todo, batch), max(1, shards)):
+    for images in backend(sent, batches(todo, batch), max(1, shards)):
         for f, data in images.items():
             if f not in want:
                 raise RuntimeError(f"the remote render returned frame {f}, which was not asked for")

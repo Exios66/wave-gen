@@ -259,3 +259,33 @@ def test_a_missing_font_stops_before_any_gpu_call(tmp_path, fake_backend):
 def test_a_config_without_local_files_is_sent_unchanged():
     cfg = _short()
     assert remote.pack_local_files(cfg) == cfg
+
+
+def _rendered(tmp_path, fake_backend):
+    remote.render_frames_remote(tmp_path, _short(), None, fake_backend, confirmed=True)
+    return sorted(p.name for p in tmp_path.glob("frame_*.png"))
+
+
+def test_overwrite_keeps_frames_when_the_budget_stops_the_job(tmp_path, fake_backend):
+    before = _rendered(tmp_path, fake_backend)
+    with pytest.raises(SystemExit, match="--yes"):
+        remote.render_frames_remote(tmp_path, _short(), None, fake_backend, overwrite=True, budget_minutes=0)
+    assert sorted(p.name for p in tmp_path.glob("frame_*.png")) == before
+
+
+def test_overwrite_keeps_frames_when_the_backend_preflight_refuses(tmp_path, fake_backend):
+    before = _rendered(tmp_path, fake_backend)
+
+    def stale():
+        raise SystemExit("stale app")
+    fake_backend.preflight = stale
+    with pytest.raises(SystemExit, match="stale app"):
+        remote.render_frames_remote(tmp_path, _short(), None, fake_backend, overwrite=True, confirmed=True)
+    assert sorted(p.name for p in tmp_path.glob("frame_*.png")) == before
+
+
+def test_the_modal_backend_checks_the_deployed_code_in_preflight(monkeypatch):
+    modal_app, _, _ = _fake_modal(monkeypatch, lambda b: True)
+    monkeypatch.setattr(modal_app, "deployed_hash", lambda: None)
+    with pytest.raises(SystemExit, match="not deployed"):
+        modal_app.backend("L4").preflight()

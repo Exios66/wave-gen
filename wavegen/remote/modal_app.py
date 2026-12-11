@@ -11,7 +11,7 @@ runs no containers and costs nothing; GPUs bill only while frames render, and ea
 shuts down ``SCALEDOWN_S`` seconds after its last batch.
 
 The deploy stores a fingerprint of the source (:func:`wavegen.remote.source_hash`) in a Modal
-Dict; a job from a working tree that hashes differently stops and asks for a redeploy, so a
+Volume; a job from a working tree that hashes differently stops and asks for a redeploy, so a
 render never silently uses old code. Each job receives the fully resolved config, so private
 presets and ``--set`` overrides need no extra plumbing; local files the config names (a custom
 emblem font) travel with it as bytes (:func:`wavegen.remote.pack_local_files`).
@@ -27,7 +27,8 @@ import modal
 from . import APP_NAME, Backend, check_deployed, source_hash
 
 DEFAULT_GPU = "L4"
-META_DICT = f"{APP_NAME}-meta"       # holds {"source_hash": ...} written by deploy()
+META_VOLUME = f"{APP_NAME}-meta"     # holds HASH_FILE, written by deploy()
+HASH_FILE = "/source_hash"
 SCALEDOWN_S = 60
 POLL_S = 3.0
 
@@ -66,18 +67,25 @@ class Renderer:
 
 def deploy() -> str:
     """Deploy (or update) the app and record which source it runs. Starts no containers."""
+    import io
     digest = source_hash()
     with modal.enable_output():
         app.deploy(name=APP_NAME, tag=digest)
-    modal.Dict.from_name(META_DICT, create_if_missing=True).put("source_hash", digest)
+    vol = modal.Volume.from_name(META_VOLUME, create_if_missing=True)
+    with vol.batch_upload(force=True) as up:
+        up.put_file(io.BytesIO(digest.encode()), HASH_FILE)
     return digest
 
 
 def deployed_hash() -> str | None:
-    """The source fingerprint of the deployed app, or None when it was never deployed."""
+    """The source fingerprint of the deployed app, or None when it was never deployed.
+
+    Kept in a Modal Volume, not a Dict: Dict entries expire after a week without use, and an idle
+    app is still deployed."""
     try:
-        return modal.Dict.from_name(META_DICT).get("source_hash")
-    except modal.exception.NotFoundError:
+        vol = modal.Volume.from_name(META_VOLUME)
+        return b"".join(vol.read_file(HASH_FILE)).decode().strip() or None
+    except (modal.exception.NotFoundError, FileNotFoundError):
         return None
 
 
@@ -87,7 +95,6 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
     batch not yet finished and stops its containers, so nothing keeps billing after the CLI exits."""
 
     def call(cfg: dict, batches: list[list[int]], parallel: int) -> Iterable[dict[int, bytes]]:
-        check_deployed(deployed_hash())
         try:
             cls = modal.Cls.from_name(APP_NAME, "Renderer")
         except modal.exception.NotFoundError:
@@ -124,6 +131,7 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
                     except Exception as e:                     # keep cancelling the rest
                         print(f"[wavegen] remote: could not cancel {fc.object_id}: {e}", flush=True)
 
+    call.preflight = lambda: check_deployed(deployed_hash())     # before the frames folder is touched
     return call
 
 
