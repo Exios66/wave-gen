@@ -1,2 +1,29 @@
 {"type": "rebaseline", "target": "plaza", "score": 0.5387, "desc": "rain_plaza first pass: plaza scene kind, facade relief, exposure -0.2, cool concrete, chroma_shift 0", "components": {"palette": 0.7899, "histogram": 0.4487, "layout": 0.579, "detail": 0.0, "brightness": 0.7446, "contrast": 0.6123}}
 {"type": "rebaseline", "target": "plaza", "score": 0.5381, "desc": "references regenerated with true screen proportions (#50 fixes); scene unchanged"}
+{"type": "rebaseline", "target": "plaza", "score": 0.5441, "desc": "after #51 review fixes (lamp, lobby epsilon, circling ripples) and #49 merge", "components": {"palette": 0.7972, "histogram": 0.4603, "layout": 0.5105, "detail": 0.0, "brightness": 0.8175, "contrast": 0.6889}}
+{"type": "iteration", "target": "plaza", "iter": 1, "status": "discard", "score": 0.544, "desc": "ground ripple_scale 8, ripple_strength 0.4: no visible change"}
+{"type": "iteration", "target": "plaza", "iter": 2, "status": "discard", "score": 0.5443, "desc": "ground ripple_scale 4, ripple_strength 0.6: no visible change"}
+{"type": "iteration", "target": "plaza", "iter": 3, "status": "discard", "score": 0.5779, "desc": "rain.strength 0.8 (detail 0.21): far heavier rain than the reference; games detail, rejected on look"}
+{"type": "iteration", "target": "plaza", "iter": 4, "status": "discard", "score": 0.5769, "desc": "rain.strength 0.5 + length 0.35: same objection, streaks much heavier than the reference"}
+{"type": "iteration", "target": "plaza", "iter": 5, "status": "discard", "score": 0.5451, "desc": "rain.strength 0.5 + columns 160"}
+{"type": "iteration", "target": "plaza", "iter": 6, "status": "discard", "score": 0.5446, "desc": "ground.jitter 0.15"}
+{"type": "iteration", "target": "plaza", "iter": 7, "status": "discard", "score": 0.5407, "desc": "facade.relief 1.2"}
+{"type": "iteration", "target": "plaza", "iter": 8, "status": "discard", "score": 0.5608, "desc": "ground.puddle_scale 1.6"}
+{"type": "iteration", "target": "plaza", "iter": 9, "status": "keep", "score": 0.5613, "desc": "ground.puddle_scale 1.0, roughness 0.08: patchy wet/dry slabs like the reference instead of large smooth puddles (+0.017: detail +0.09, layout +0.04)", "components": {"palette": 0.7958, "histogram": 0.4472, "layout": 0.5539, "detail": 0.0915, "brightness": 0.8048, "contrast": 0.6797}}
+{"type": "iteration", "target": "plaza", "iter": 10, "status": "keep", "score": 0.6389, "desc": "atmosphere.haze_density 0.0: the reference's air is clear; haze was flattening the facade (+0.078: detail +0.38, contrast +0.27)", "components": {"palette": 0.7838, "histogram": 0.457, "layout": 0.4881, "detail": 0.4718, "brightness": 0.8797, "contrast": 0.9518}}
+{"type": "iteration", "target": "plaza", "iter": 11, "status": "discard", "score": 0.6312, "desc": "haze 0.001 (kept 0.0)"}
+{"type": "iteration", "target": "plaza", "iter": 12, "status": "discard", "score": 0.5602, "desc": "facade.glass lighter [0.12,0.15,0.18] (haze 0.012)"}
+{"type": "iteration", "target": "plaza", "iter": 13, "status": "discard", "score": 0.6356, "desc": "facade.glass [0.1,0.13,0.16]"}
+{"type": "iteration", "target": "plaza", "iter": 14, "status": "discard", "score": 0.633, "desc": "facade.color [0.42,0.48,0.5]"}
+{"type": "iteration", "target": "plaza", "iter": 15, "status": "discard", "score": 0.638, "desc": "NEW facade.mullions 2: glazing bars too small to read at eval size; feature removed"}
+{"type": "iteration", "target": "plaza", "iter": 16, "status": "keep", "score": 0.6411, "desc": "NEW ground.ripple_depth 0.05 + ripple_scale 8: ripples deep enough to break reflections (+0.0022)"}
+{"type": "iteration", "target": "plaza", "iter": 17, "status": "discard", "score": 0.6399, "desc": "ripple_depth 0.1"}
+{"type": "iteration", "target": "plaza", "iter": 18, "status": "discard", "score": 0.6366, "desc": "ripple_scale 15"}
+{"type": "iteration", "target": "plaza", "iter": 19, "status": "discard", "score": 0.6373, "desc": "ripple_strength 0.3"}
+{"type": "iteration", "target": "plaza", "iter": 20, "status": "keep", "score": 0.6414, "desc": "NEW facade.streaks 0.6: rain staining down the precast concrete, as in the reference (+0.0003, kept for the look)", "components": {"palette": 0.7894, "histogram": 0.4609, "layout": 0.4846, "detail": 0.4786, "brightness": 0.8767, "contrast": 0.9545}}
+{"type": "rebaseline", "target": "plaza", "score": 0.64, "desc": "Cursor review: ripple_depth no longer deepens slab joints and puddle rims (kept at 1 cm); streaks follow end faces. Most of the earlier ripple_depth gain was deeper joints"}
+{"type": "iteration", "target": "plaza", "iter": 22, "status": "discard", "score": 0.6399, "desc": "ripple_depth 0.01, scale 35 (ripples back to the old depth)"}
+{"type": "iteration", "target": "plaza", "iter": 23, "status": "discard", "score": 0.642, "desc": "ripple_depth 0.1"}
+{"type": "iteration", "target": "plaza", "iter": 24, "status": "discard", "score": 0.639, "desc": "ripple_depth 0.2"}
+{"type": "iteration", "target": "plaza", "iter": 25, "status": "discard", "score": 0.6389, "desc": "ripple_depth 0.13"}
+{"type": "iteration", "target": "plaza", "iter": 26, "status": "keep", "score": 0.6427, "desc": "ripple_depth 0.08: water ripples alone, joints at 1 cm (+0.0027)"}

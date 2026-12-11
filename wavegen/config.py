@@ -272,6 +272,7 @@ DEFAULTS: dict = {
             "puddle_scale": 0.12,      # puddle noise frequency (1/m)
             "roughness": 0.32,         # wet stone outside the puddles
             "ripple_scale": 35.0, "ripple_strength": 0.12, "ripple_cycles": 12,
+            "ripple_depth": 0.01,      # how far (m) the ripples bump the water: deeper bends reflections more
         },
         "facade": {
             "start": [17.0, 0.0], "end": [-1.0, 90.0],   # the face toward the plaza, left to right as seen
@@ -284,6 +285,7 @@ DEFAULTS: dict = {
             "glass": [0.02, 0.025, 0.03],
             "window_light": [1.0, 0.5, 0.2], "window_strength": 5.0,
             "lobby_light": [1.0, 0.55, 0.28], "lobby_strength": 3.0,
+            "streaks": 0.0,            # dark rain staining running down the concrete, 0..1
         },
         "cantilever": {
             "enabled": True,

@@ -59,7 +59,7 @@
     "world_strength": 1.6
   },
   "atmosphere": {
-    "haze_density": 0.012,
+    "haze_density": 0.0,
     "haze_anisotropy": 0.3,
     "dust_count": 0
   },
@@ -125,7 +125,10 @@
         0.12
       ],
       "puddles": 0.5,
-      "roughness": 0.16
+      "roughness": 0.08,
+      "puddle_scale": 1.0,
+      "ripple_depth": 0.08,
+      "ripple_scale": 8.0
     },
     "facade": {
       "color": [
@@ -144,7 +147,8 @@
         0.36,
         0.09
       ],
-      "lobby_strength": 0.9
+      "lobby_strength": 0.9,
+      "streaks": 0.6
     },
     "cantilever": {
       "min": [

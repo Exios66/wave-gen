@@ -83,15 +83,23 @@ def wet_paving(name: str, g: dict, n_frames: int):
     drive(nt, 'nodes["rain_ripples"].inputs["W"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "cos"))
     drive(nt, 'nodes["rain_ripples_orbit"].inputs["Z"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "sin"))
     height = _math(nt, "ADD", _math(nt, "MULTIPLY", rip.outputs["Fac"], _math(nt, "MULTIPLY", puddle, 1.0)),
-                   _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
-                         _math(nt, "SUBTRACT", 1.0, puddle)))
+                   _relief(nt, _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
+                                     _math(nt, "SUBTRACT", 1.0, puddle)), 0.01 / g["ripple_depth"]))
     bump = nt.nodes.new("ShaderNodeBump")
+    bump.name = "rain_ripples_bump"
     bump.inputs["Strength"].default_value = g["ripple_strength"]
-    bump.inputs["Distance"].default_value = 0.01
+    bump.inputs["Distance"].default_value = g["ripple_depth"]
     nt.links.new(height, bump.inputs["Height"])
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     nt.links.new(p.outputs[0], out.inputs["Surface"])
     return mat
+
+
+def _relief(nt, value, scale):
+    """Joints and puddle rims share the ripples' bump; this keeps them 1 cm deep whatever the ripple depth."""
+    out = _math(nt, "MULTIPLY", value, scale)
+    out.node.name = "slab_relief_scale"
+    return out
 
 
 def concrete(name: str, color, roughness: float = 0.75):
@@ -168,6 +176,21 @@ def facade(name: str, f: dict, seed: int):
     mott.inputs["Detail"].default_value = 8.0
     shade = _math(nt, "ADD", 0.75, _math(nt, "MULTIPLY", mott.outputs["Fac"], 0.45))
     shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", reveal, 0.45)))
+    if f.get("streaks", 0.0) > 0:
+        # rain staining: noise stretched tall, so dark runs hang down the face
+        sv = nt.nodes.new("ShaderNodeCombineXYZ")
+        # along the face: x on faces that run along x, y on the end faces of a block
+        along = _math(nt, "ADD", x, x.node.outputs["Y"])
+        nt.links.new(_math(nt, "MULTIPLY", along, 4.0), sv.inputs[0])
+        nt.links.new(_math(nt, "MULTIPLY", z, 0.2), sv.inputs[1])
+        sv.inputs[2].default_value = seed * 0.71
+        st = nt.nodes.new("ShaderNodeTexNoise")
+        st.name = "weather_streaks"
+        st.inputs["Scale"].default_value = 1.5
+        st.inputs["Detail"].default_value = 4.0
+        nt.links.new(sv.outputs[0], st.inputs["Vector"])
+        run = _smooth(nt, st.outputs["Fac"], 0.45, 0.65)
+        shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", run, f["streaks"])))
     stone = principled(nt, f["color"], 0.8)
     nt.links.new(_mix_rgb(nt, 1.0, f["color"], shade, "MULTIPLY"), stone.inputs["Base Color"])
     bump = nt.nodes.new("ShaderNodeBump")

@@ -126,6 +126,23 @@ def _build(*sets):
     return cfg
 
 
+def test_ripple_depth_sets_how_far_the_ripples_bend_reflections():
+    _build("plaza.ground.ripple_depth=0.06")
+    bump = bpy.data.materials["WetPaving"].node_tree.nodes["rain_ripples_bump"]
+    assert bump.inputs["Distance"].default_value == pytest.approx(0.06)
+
+
+def test_ripple_depth_defaults_to_the_original_centimetre():
+    assert config.DEFAULTS["plaza"]["ground"]["ripple_depth"] == 0.01
+
+
+def test_facade_weather_streaks_only_when_asked():
+    _build("plaza.facade.streaks=0.4")
+    assert "weather_streaks" in bpy.data.materials["Facade"].node_tree.nodes
+    _build("plaza.facade.streaks=0.0")
+    assert "weather_streaks" not in bpy.data.materials["Facade"].node_tree.nodes
+
+
 @pytest.mark.parametrize("res", [[640, 360], [512, 512], [360, 640]])
 def test_rain_cards_reach_below_the_frame_at_any_aspect(res):
     from bpy_extras.object_utils import world_to_camera_view
@@ -137,3 +154,30 @@ def test_rain_cards_reach_below_the_frame_at_any_aspect(res):
         xs = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).x for v in o.data.vertices]
         assert min(ys) < 0 and max(ys) > 1, (o.name, res)
         assert min(xs) < 0 and max(xs) > 1, (o.name, res)
+
+
+def test_ripple_depth_leaves_the_slab_joints_at_their_own_depth():
+    _build("plaza.ground.ripple_depth=0.05")
+    nodes = bpy.data.materials["WetPaving"].node_tree.nodes
+    # joints and puddle rims share the ripples' bump, so they are scaled back to 1 cm
+    assert nodes["slab_relief_scale"].inputs[1].default_value == pytest.approx(0.01 / 0.05)
+
+
+def _feeds(sock, seen=None):
+    """Every (node name, output socket name) upstream of an input socket."""
+    seen = set() if seen is None else seen
+    for link in sock.links:
+        key = (link.from_node.name, link.from_socket.name)
+        if key not in seen:
+            seen.add(key)
+            for s in link.from_node.inputs:
+                _feeds(s, seen)
+    return seen
+
+
+def test_weather_streaks_run_down_faces_facing_either_way():
+    _build("plaza.facade.streaks=0.5")
+    nodes = bpy.data.materials["FarFacade"].node_tree.nodes
+    across = _feeds(nodes["weather_streaks"].inputs["Vector"])
+    outs = {name for _, name in across}
+    assert {"X", "Y", "Z"} <= outs        # along the face is x or y, whichever varies
