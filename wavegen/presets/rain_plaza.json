@@ -132,9 +132,9 @@
     },
     "facade": {
       "color": [
-        0.34,
-        0.4,
-        0.43
+        0.46,
+        0.52,
+        0.55
       ],
       "window_strength": 3.0,
       "window_light": [
@@ -167,7 +167,7 @@
         18.0
       ],
       "lobby_inset": 2.0,
-      "shade": 0.6
+      "shade": 0.44
     },
     "trees": [
       [
