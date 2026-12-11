@@ -174,12 +174,13 @@ def _bollards(cfg, col):
     glow = M.emission("BollardGlow", b["color"], 12.0)
     for i, (x, y) in enumerate(p["bollards"]):
         bm = bmesh.new()
+        cap_h = 0.12                            # a glowing band that is the bollard's top
         ret = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=b["radius"], radius2=b["radius"],
-                                    depth=b["height"])
-        bmesh.ops.translate(bm, verts=ret["verts"], vec=(x, y, b["height"] / 2))
+                                    depth=b["height"] - cap_h)
+        bmesh.ops.translate(bm, verts=ret["verts"], vec=(x, y, (b["height"] - cap_h) / 2))
         cap = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=b["radius"] * 0.92,
-                                    radius2=b["radius"] * 0.92, depth=0.12)
-        bmesh.ops.translate(bm, verts=cap["verts"], vec=(x, y, b["height"] - 0.12))
+                                    radius2=b["radius"] * 0.92, depth=cap_h)
+        bmesh.ops.translate(bm, verts=cap["verts"], vec=(x, y, b["height"] - cap_h / 2))
         for fc in {f for v in cap["verts"] for f in v.link_faces}:
             fc.material_index = 1
         o = obj_from_bmesh(f"Bollard.{i}", bm, col, body)
