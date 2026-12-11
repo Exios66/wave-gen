@@ -110,13 +110,35 @@ def _compositor(cfg: dict) -> None:
     ld.inputs["Fit"].default_value = True
     ng.links.new(ld.outputs["Image"], out_socket)
     sc.render.use_compositing = True
+    image = _mist(cfg, ng, rl)
     if b["strength"] <= 0:
-        ng.links.new(rl.outputs["Image"], ld.inputs["Image"])
+        ng.links.new(image, ld.inputs["Image"])
         return
     glare = ng.nodes.new("CompositorNodeGlare")
     glare.inputs["Type"].default_value = "Bloom"
     glare.inputs["Threshold"].default_value = b["threshold"]
     glare.inputs["Strength"].default_value = b["strength"]
     glare.inputs["Size"].default_value = b["size"]
-    ng.links.new(rl.outputs["Image"], glare.inputs["Image"])
+    ng.links.new(image, glare.inputs["Image"])
     ng.links.new(glare.outputs["Image"], ld.inputs["Image"])
+
+
+def _mist(cfg: dict, ng, rl):
+    """Fade the render toward the sky by distance (mist pass x strength); returns the image socket.
+
+    The fade's start and depth live on the world, which atmosphere.build sets up."""
+    m = cfg["render"]["mist"]
+    bpy.context.view_layer.use_pass_mist = m["strength"] > 0
+    if m["strength"] <= 0:
+        return rl.outputs["Image"]
+    fac = ng.nodes.new("ShaderNodeMath")
+    fac.operation = "MULTIPLY"
+    fac.inputs[1].default_value = m["strength"]
+    ng.links.new(rl.outputs["Mist"], fac.inputs[0])
+    mix = ng.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.label = "RGBA", "Mist"
+    sky = [c * cfg["lights"]["world_strength"] for c in cfg["palette"]["world"]]
+    mix.inputs[7].default_value = (*sky, 1.0)
+    ng.links.new(fac.outputs[0], mix.inputs["Factor"])
+    ng.links.new(rl.outputs["Image"], mix.inputs[6])
+    return mix.outputs[2]

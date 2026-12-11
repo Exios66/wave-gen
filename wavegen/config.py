@@ -43,6 +43,9 @@ DEFAULTS: dict = {
         "motion_blur": 0.5,          # shutter in frames; 0 disables (smooth dust / camera motion)
         "bloom": {"threshold": 1.4, "strength": 0.4, "size": 0.7},   # only lamps bloom; no milky veil
         "lens": {"distortion": -0.012, "dispersion": 0.012},
+        # distance fade toward the sky's own colour (world colour x strength), from start over depth
+        # metres; 0 adds no pass and no node
+        "mist": {"strength": 0.0, "start": 15.0, "depth": 120.0},
         "format": "PNG",             # PNG frames -> post.py assembles MP4
     },
     "palette": {

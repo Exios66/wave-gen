@@ -285,3 +285,32 @@ def test_crown_detail_gives_finer_smooth_shaded_crowns():
 
 def test_crown_detail_is_off_by_default():
     assert config.DEFAULTS["plaza"]["crown_detail"] == 0
+
+
+def _mist_mix():
+    ng = bpy.context.scene.compositing_node_group
+    return next((n for n in ng.nodes if n.bl_idname == "ShaderNodeMix" and n.label == "Mist"), None)
+
+
+def test_mist_fades_distance_toward_the_sky():
+    cfg = _build("render.mist.strength=0.4", "render.mist.start=12", "render.mist.depth=90")
+    mix = _mist_mix()
+    assert mix is not None and bpy.context.view_layer.use_pass_mist
+    ms = bpy.context.scene.world.mist_settings
+    assert (ms.start, ms.depth) == pytest.approx((12, 90))
+    # the factor comes from the mist pass, scaled by the strength
+    fac = mix.inputs["Factor"].links[0].from_node
+    assert fac.bl_idname == "ShaderNodeMath" and fac.inputs[1].default_value == pytest.approx(0.4)
+    assert fac.inputs[0].links[0].from_socket.name == "Mist"
+    # and it fades to the sky's own radiance, so far blocks sink into it rather than greying over
+    sky = [c * cfg["lights"]["world_strength"] for c in cfg["palette"]["world"]]
+    assert list(mix.inputs[7].default_value)[:3] == pytest.approx(sky, rel=1e-3)
+    # in the image path: the render goes in, and the faded image goes on to bloom and the lens
+    assert mix.inputs[6].links[0].from_socket.name == "Image"
+    assert mix.outputs[2].links and mix.outputs[2].links[0].to_node.bl_idname == "CompositorNodeGlare"
+
+
+def test_mist_is_off_by_default():
+    _build("render.mist.strength=0")
+    assert _mist_mix() is None
+    assert not bpy.context.view_layer.use_pass_mist

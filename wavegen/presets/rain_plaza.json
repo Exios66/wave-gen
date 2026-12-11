@@ -64,7 +64,12 @@
     "dust_count": 0
   },
   "render": {
-    "exposure": -0.2
+    "exposure": -0.2,
+    "mist": {
+      "strength": 0.3,
+      "start": 20.0,
+      "depth": 200.0
+    }
   },
   "palette": {
     "world": [

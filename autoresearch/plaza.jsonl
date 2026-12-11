@@ -96,3 +96,11 @@
 {"type": "iteration", "target": "plaza", "iter": 92, "status": "discard", "score": 0.7289, "desc": "new crown_detail 1 alone (+0.0006)"}
 {"type": "iteration", "target": "plaza", "iter": 93, "status": "discard", "score": 0.7301, "desc": "facade.grain 0.6 rescaled to 15 cm blotches + pores, alone (+0.0018)"}
 {"type": "iteration", "target": "plaza", "iter": 94, "status": "keep", "score": 0.7341, "desc": "texture pass: facade.grain 0.6 (formwork blotches and pores on facade and block), facade.interior 0.6 (rooms behind lit windows), ground.aggregate 0.5 (stone speckle), crown_detail 1 (finer smooth crowns) (+0.0058)"}
+{"type": "iteration", "target": "plaza", "iter": 95, "status": "discard", "score": 0.5769, "desc": "post.bit_depth 10, first cut in gbrp16le: ffmpeg 6's 16-bit screen and multiply blends overflow, posterized pink/green (bug, fixed)"}
+{"type": "iteration", "target": "plaza", "iter": 96, "status": "keep", "score": 0.7335, "desc": "post.bit_depth 10 in float (gbrpf32le) with clamps after levels: same look as 8-bit, no banding in the encode (holds, -0.0006, user-requested depth)"}
+{"type": "iteration", "target": "plaza", "iter": 97, "status": "discard", "score": 0.7335, "desc": "render.mist 0.2 from 15 m over 120 m (flat)"}
+{"type": "iteration", "target": "plaza", "iter": 98, "status": "discard", "score": 0.7281, "desc": "render.mist 0.4 from 15 m over 120 m (washes out detail)"}
+{"type": "iteration", "target": "plaza", "iter": 99, "status": "discard", "score": 0.7137, "desc": "render.mist 0.6 from 15 m over 120 m"}
+{"type": "iteration", "target": "plaza", "iter": 100, "status": "discard", "score": 0.7338, "desc": "render.mist 0.3 from 25 m over 120 m"}
+{"type": "iteration", "target": "plaza", "iter": 101, "status": "discard", "score": 0.7333, "desc": "render.mist 0.4 from 35 m over 120 m"}
+{"type": "iteration", "target": "plaza", "iter": 102, "status": "keep", "score": 0.7354, "desc": "render.mist 0.3 from 20 m over 200 m: far blocks sink into the sky (+0.0019 vs 10-bit, holds; user-requested depth)"}
