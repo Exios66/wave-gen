@@ -90,3 +90,9 @@
 {"type": "iteration", "target": "plaza", "iter": 87, "status": "discard", "score": 0.7165, "desc": "camera z 1.4, target z 2.9"}
 {"type": "iteration", "target": "plaza", "iter": 88, "status": "discard", "score": 0.7136, "desc": "camera.lens 22"}
 {"type": "note", "target": "plaza", "desc": "underside round stopped at the plateau: nine tries after the overhang keep, none above 0.7283"}
+{"type": "iteration", "target": "plaza", "iter": 89, "status": "discard", "score": 0.7283, "desc": "new facade.grain 0.5 at 2 cm: too fine to show at 1080p, score flat"}
+{"type": "iteration", "target": "plaza", "iter": 90, "status": "discard", "score": 0.7275, "desc": "new facade.interior 0.6 alone (-0.0008)"}
+{"type": "iteration", "target": "plaza", "iter": 91, "status": "discard", "score": 0.7302, "desc": "new ground.aggregate 0.4 at 0.7 cm alone (+0.0019)"}
+{"type": "iteration", "target": "plaza", "iter": 92, "status": "discard", "score": 0.7289, "desc": "new crown_detail 1 alone (+0.0006)"}
+{"type": "iteration", "target": "plaza", "iter": 93, "status": "discard", "score": 0.7301, "desc": "facade.grain 0.6 rescaled to 15 cm blotches + pores, alone (+0.0018)"}
+{"type": "iteration", "target": "plaza", "iter": 94, "status": "keep", "score": 0.7341, "desc": "texture pass: facade.grain 0.6 (formwork blotches and pores on facade and block), facade.interior 0.6 (rooms behind lit windows), ground.aggregate 0.5 (stone speckle), crown_detail 1 (finer smooth crowns) (+0.0058)"}

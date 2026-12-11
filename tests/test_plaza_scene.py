@@ -211,3 +211,77 @@ def test_lobby_overhang_sets_the_glass_further_back_from_the_front_edge_only():
 
 def test_lobby_overhang_defaults_to_none():
     assert config.DEFAULTS["plaza"]["cantilever"]["lobby_overhang"] == 0.0
+
+
+def _base_colour_feeds(mat_name):
+    nodes = bpy.data.materials[mat_name].node_tree.nodes
+    names = set()
+    for n in nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            names |= {name for name, _ in _feeds(n.inputs["Base Color"])}
+    return names
+
+
+def _feeds_normal(mat_name):
+    nodes = bpy.data.materials[mat_name].node_tree.nodes
+    names = set()
+    for n in nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            names |= {name for name, _ in _feeds(n.inputs["Normal"])}
+    return names
+
+
+def test_concrete_grain_textures_the_facade_and_the_block():
+    _build("plaza.facade.grain=0.5")
+    for mat in ("Facade", "FacadeFrame", "Concrete"):
+        assert "concrete_grain" in _base_colour_feeds(mat), mat
+        assert "concrete_grain" in _feeds_normal(mat), mat      # pores read in the light too
+
+
+def test_concrete_grain_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["facade"]["grain"] == 0.0
+    _build("plaza.facade.grain=0.0")
+    for mat in ("Facade", "FacadeFrame", "Concrete"):
+        assert "concrete_grain" not in bpy.data.materials[mat].node_tree.nodes, mat
+
+
+def test_window_interior_varies_the_glow_inside_lit_windows():
+    _build("plaza.facade.interior=0.6")
+    nodes = bpy.data.materials["Facade"].node_tree.nodes
+    em = [n for n in nodes if n.type == "EMISSION"][0]
+    assert "window_interior" in {name for name, _ in _feeds(em.inputs["Strength"])}
+
+
+def test_window_interior_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["facade"]["interior"] == 0.0
+    _build("plaza.facade.interior=0.0")
+    assert "window_interior" not in bpy.data.materials["Facade"].node_tree.nodes
+
+
+def test_paving_aggregate_speckles_the_stone():
+    _build("plaza.ground.aggregate=0.4")
+    assert "paving_aggregate" in _base_colour_feeds("WetPaving")
+
+
+def test_paving_aggregate_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["ground"]["aggregate"] == 0.0
+    _build("plaza.ground.aggregate=0.0")
+    assert "paving_aggregate" not in bpy.data.materials["WetPaving"].node_tree.nodes
+
+
+def _leaf_faces(name):
+    me = bpy.data.objects[name].data
+    return [p for p in me.polygons if me.materials[p.material_index].name.startswith("PlazaLeaves")]
+
+
+def test_crown_detail_gives_finer_smooth_shaded_crowns():
+    _build("plaza.crown_detail=0")
+    coarse = len(_leaf_faces("Tree.0"))
+    _build("plaza.crown_detail=1")
+    fine = _leaf_faces("Tree.0")
+    assert len(fine) > 2 * coarse
+    assert all(p.use_smooth for p in fine)
+
+
+def test_crown_detail_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["crown_detail"] == 0

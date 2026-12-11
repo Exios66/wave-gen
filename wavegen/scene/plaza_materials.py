@@ -46,6 +46,15 @@ def wet_paving(name: str, g: dict, n_frames: int):
     stone = _mix_rgb(nt, 1.0, g["color"], _math(nt, "MULTIPLY", vary,
                                                   _math(nt, "ADD", 0.85, _math(nt, "MULTIPLY", grain.outputs["Fac"], 0.3))),
                      "MULTIPLY")
+    if g.get("aggregate", 0.0) > 0:
+        # coarse sand and pebbles set in the slab: a fine, high-contrast speckle
+        agg = nt.nodes.new("ShaderNodeTexNoise")
+        agg.name = "paving_aggregate"
+        agg.inputs["Scale"].default_value = 40.0
+        agg.inputs["Detail"].default_value = 2.0
+        speck = _smooth(nt, agg.outputs["Fac"], 0.42, 0.62)
+        stone = _mix_rgb(nt, 1.0, stone, _math(nt, "ADD", 1.0 - 0.45 * g["aggregate"],
+                                                 _math(nt, "MULTIPLY", speck, 0.9 * g["aggregate"])), "MULTIPLY")
     color = _mix_rgb(nt, joint, stone, g["joint_color"])
     # puddles: a low-frequency noise thresholded so ``puddles`` of the ground is under water
     geo = nt.nodes.new("ShaderNodeNewGeometry")
@@ -102,7 +111,26 @@ def _relief(nt, value, scale):
     return out
 
 
-def concrete(name: str, color, roughness: float = 0.75):
+def _grain(nt, vec, grain):
+    """Fine pores and aggregate: a colour factor around 1 and a height term for the bump."""
+    g = nt.nodes.new("ShaderNodeTexNoise")          # blotches from the pour and the formwork
+    g.name = "concrete_grain"
+    g.inputs["Scale"].default_value = 6.0
+    g.inputs["Detail"].default_value = 10.0
+    g.inputs["Roughness"].default_value = 0.7
+    nt.links.new(vec, g.inputs["Vector"])
+    pores = nt.nodes.new("ShaderNodeTexNoise")      # pits and exposed aggregate
+    pores.inputs["Scale"].default_value = 35.0
+    pores.inputs["Detail"].default_value = 2.0
+    nt.links.new(vec, pores.inputs["Vector"])
+    centred = _math(nt, "ADD", _math(nt, "SUBTRACT", g.outputs["Fac"], 0.5),
+                    _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", pores.outputs["Fac"], 0.5), 0.5))
+    colour = _math(nt, "ADD", 1.0, _math(nt, "MULTIPLY", centred, 1.4 * grain))
+    height = _math(nt, "MULTIPLY", _math(nt, "ADD", g.outputs["Fac"], pores.outputs["Fac"]), 0.3 * grain)
+    return colour, height
+
+
+def concrete(name: str, color, roughness: float = 0.75, grain: float = 0.0):
     """Board-marked precast concrete: mottled, with faint horizontal formwork lines."""
     mat, nt, out = _new(name)
     coord = nt.nodes.new("ShaderNodeTexCoord")
@@ -118,12 +146,17 @@ def concrete(name: str, color, roughness: float = 0.75):
     nt.links.new(smap.outputs[0], streak.inputs["Vector"])
     shade = _math(nt, "MULTIPLY", _math(nt, "ADD", 0.75, _math(nt, "MULTIPLY", mott.outputs["Fac"], 0.45)),
                   _math(nt, "ADD", 0.85, _math(nt, "MULTIPLY", streak.outputs["Fac"], 0.25)))
+    height = mott.outputs["Fac"]
+    if grain > 0:
+        g_col, g_h = _grain(nt, coord.outputs["Object"], grain)
+        shade = _math(nt, "MULTIPLY", shade, g_col)
+        height = _math(nt, "ADD", height, g_h)
     c = _mix_rgb(nt, 1.0, color, shade, "MULTIPLY")
     p = principled(nt, color, roughness)
     nt.links.new(c, p.inputs["Base Color"])
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.25
-    nt.links.new(mott.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(height, bump.inputs["Height"])
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     nt.links.new(p.outputs[0], out.inputs["Surface"])
     return mat
@@ -160,6 +193,22 @@ def facade(name: str, f: dict, seed: int):
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(wn.outputs["Color"], sep.inputs[0])
     level = _math(nt, "MULTIPLY", f["window_strength"], _math(nt, "ADD", 0.4, sep.outputs[0]))
+    if f.get("interior", 0.0) > 0:
+        # a room behind the glass: lamps near the ceiling, furniture and blinds breaking it up
+        inside = nt.nodes.new("ShaderNodeTexNoise")
+        inside.name = "window_interior"
+        inside.inputs["Scale"].default_value = 2.5
+        inside.inputs["Detail"].default_value = 3.0
+        iv = nt.nodes.new("ShaderNodeVectorMath")
+        iv.operation = "ADD"
+        nt.links.new(x.node.inputs[0].links[0].from_socket, iv.inputs[0])
+        nt.links.new(cell.outputs[0], iv.inputs[1])
+        nt.links.new(iv.outputs[0], inside.inputs["Vector"])
+        up = _math(nt, "FRACT", _math(nt, "DIVIDE", z, f["floor_height"]))     # 0 at the sill, 1 at the ceiling
+        room = _math(nt, "ADD", 0.25, _math(nt, "ADD", _math(nt, "MULTIPLY", inside.outputs["Fac"], 0.9),
+                                            _math(nt, "MULTIPLY", up, 0.5)))
+        mod = _math(nt, "ADD", 1.0 - f["interior"], _math(nt, "MULTIPLY", room, f["interior"]))
+        level = _math(nt, "MULTIPLY", level, mod)
     em = nt.nodes.new("ShaderNodeEmission")
     em.inputs["Color"].default_value = _rgb(f["window_light"])
     nt.links.new(_math(nt, "MULTIPLY", level, lit), em.inputs["Strength"])
@@ -191,12 +240,17 @@ def facade(name: str, f: dict, seed: int):
         nt.links.new(sv.outputs[0], st.inputs["Vector"])
         run = _smooth(nt, st.outputs["Fac"], 0.45, 0.65)
         shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", run, f["streaks"])))
+    height = _math(nt, "SUBTRACT", 1.0, reveal)
+    if f.get("grain", 0.0) > 0:
+        g_col, g_h = _grain(nt, x.node.inputs[0].links[0].from_socket, f["grain"])
+        shade = _math(nt, "MULTIPLY", shade, g_col)
+        height = _math(nt, "ADD", height, _math(nt, "MULTIPLY", g_h, 0.15))   # pores, not reveals
     stone = principled(nt, f["color"], 0.8)
     nt.links.new(_mix_rgb(nt, 1.0, f["color"], shade, "MULTIPLY"), stone.inputs["Base Color"])
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.6
     bump.inputs["Distance"].default_value = 0.08
-    nt.links.new(_math(nt, "SUBTRACT", 1.0, reveal), bump.inputs["Height"])
+    nt.links.new(height, bump.inputs["Height"])
     nt.links.new(bump.outputs[0], stone.inputs["Normal"])
     mix = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(win, mix.inputs["Fac"])

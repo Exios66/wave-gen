@@ -56,7 +56,7 @@ def _frame(f, length, matrix, back, col):
         z = j * f["floor_height"]
         block(0.0, length, max(f["ground_floor"], z - bh / 2), min(f["height"], z + bh / 2))
         j += 1
-    o = obj_from_bmesh("Facade.frame", bm, col, PM.concrete("FacadeFrame", f["color"]))
+    o = obj_from_bmesh("Facade.frame", bm, col, PM.concrete("FacadeFrame", f["color"], grain=f["grain"]))
     o.matrix_world = matrix
     return o
 
@@ -84,7 +84,7 @@ def _cantilever(cfg, col):
         return
     (x0, y0, z0), (x1, y1, z1) = c["min"], c["max"]
     shade = [v * c["shade"] for v in cfg["plaza"]["facade"]["color"]]
-    box("Cantilever", (x0, y0, z0), (x1, y1, z1), col, PM.concrete("Concrete", shade))
+    box("Cantilever", (x0, y0, z0), (x1, y1, z1), col, PM.concrete("Concrete", shade, grain=cfg["plaza"]["facade"]["grain"]))
     i = c["lobby_inset"]
     front = i + c["lobby_overhang"]
     f = cfg["plaza"]["facade"]
@@ -113,7 +113,7 @@ def _far_blocks(cfg, col):
         box(f"Far.{i}", (x - w / 2, y - d / 2, 0.0), (x + w / 2, y + d / 2, h), col, mat)
 
 
-def _tree(i, x, y, h, rng, bark, leaves, col):
+def _tree(i, x, y, h, rng, bark, leaves, col, detail=0):
     """A young street tree: a slim trunk forking into a few limbs, a loose crown of leaf clumps."""
     bm = bmesh.new()
     trunk_h = h * 0.42
@@ -135,14 +135,20 @@ def _tree(i, x, y, h, rng, bark, leaves, col):
         tip = fork + Vector((math.cos(a) * h * 0.18, math.sin(a) * h * 0.18, h * rng.uniform(0.3, 0.45)))
         limb(fork, tip, 0.05 * h / 5, 0.02 * h / 5)
         tips.append(tip)
-    for k in range(14):
+    detail = max(0, min(2, int(detail)))
+    for k in range(14 + 10 * detail):            # more, smaller clumps the finer the crown
         t = tips[k % len(tips)]
         c = t + Vector((rng.gauss(0, 0.5), rng.gauss(0, 0.5), rng.gauss(0.1, 0.4))) * (h / 5)
-        ret = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rng.uniform(0.45, 0.8) * h / 5)
+        r = rng.uniform(0.45, 0.8) * h / 5 * (0.75 if detail else 1.0)
+        ret = bmesh.ops.create_icosphere(bm, subdivisions=2 + detail, radius=r)
+        if detail:                                # lumpy, not a faceted ball
+            for v in ret["verts"]:
+                v.co *= 1.0 + rng.uniform(-0.18, 0.18)
         bmesh.ops.transform(bm, verts=ret["verts"], matrix=Matrix.Translation(c) @ Matrix.Diagonal(
             (1.0, 1.0, rng.uniform(0.6, 0.85), 1.0)))
         for fc in {f for v in ret["verts"] for f in v.link_faces}:
             fc.material_index = 1
+            fc.smooth = bool(detail)
     o = obj_from_bmesh(f"Tree.{i}", bm, col, bark)
     o.data.materials.append(leaves)
     return o
@@ -157,7 +163,7 @@ def _greenery(cfg, col):
     sx, sy, sz = p["planter"]["size"]
     for i, (x, y, h) in enumerate(p["trees"]):
         box(f"Planter.{i}", (x - sx / 2, y - sy / 2, 0.0), (x + sx / 2, y + sy / 2, sz), col, planter)
-        _tree(i, x, y, h, rng, bark, leaves, col)
+        _tree(i, x, y, h, rng, bark, leaves, col, p["crown_detail"])
         up = bpy.data.lights.new(f"Uplight.{i}", "SPOT")
         up.energy = p["planter"]["uplight"]
         up.color = p["facade"]["window_light"]
