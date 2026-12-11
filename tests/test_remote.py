@@ -208,7 +208,8 @@ def _fake_modal(monkeypatch, ready):
     cancelled, spawned = [], []
 
     class Method:
-        def spawn(self, cfg, b):
+        def spawn(self, cfg, b, expect_source=None):
+            assert expect_source == remote.source_hash()          # every batch names the caller's code
             spawned.append(b)
             return _FakeCall(b, cancelled, ready(b))
 
@@ -335,3 +336,11 @@ def test_a_deploy_that_fails_leaves_no_trusted_fingerprint(monkeypatch):
     assert written == [modal_app.DEPLOYING]                 # cleared first, never set to the new hash
     with pytest.raises(SystemExit, match="deploy"):
         remote.check_deployed(modal_app.DEPLOYING, remote.source_hash())
+
+
+def test_a_container_running_other_code_refuses_the_batch(monkeypatch):
+    pytest.importorskip("modal")
+    from wavegen.remote import modal_app
+    method = modal_app.Renderer._get_user_cls().__dict__["render"]._get_raw_f()   # the plain function
+    with pytest.raises(remote.SourceMismatch, match="redeploy"):
+        method(object(), {}, [1], expect_source="not-this-code")

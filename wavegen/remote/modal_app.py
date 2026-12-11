@@ -10,8 +10,10 @@ Jobs call that deployed app; they never create apps of their own. A deployed app
 runs no containers and costs nothing; GPUs bill only while frames render, and each container
 shuts down ``SCALEDOWN_S`` seconds after its last batch.
 
-The deploy stores a fingerprint of the source (:func:`wavegen.remote.source_hash`) in a Modal
-Volume; a job from a working tree that hashes differently stops and asks for a redeploy, so a
+Every batch carries the caller's source fingerprint (:func:`wavegen.remote.source_hash`) and the
+container refuses it unless the code it runs hashes the same, so a deploy landing mid-job can't
+mix code versions in one frames folder. Before any container starts, the deploy's recorded
+fingerprint, kept in a Modal Volume, gives the same answer for free; a job from a working tree that hashes differently stops and asks for a redeploy, so a
 render never silently uses old code. Each job receives the fully resolved config, so private
 presets and ``--set`` overrides need no extra plumbing; local files the config names (a custom
 emblem font) travel with it as bytes (:func:`wavegen.remote.pack_local_files`).
@@ -45,7 +47,13 @@ app = modal.App(APP_NAME, image=image)
 @app.cls(gpu=DEFAULT_GPU, timeout=3600, scaledown_window=SCALEDOWN_S, min_containers=0)
 class Renderer:
     @modal.method()
-    def render(self, cfg: dict, frames: list[int]) -> dict[int, bytes]:
+    def render(self, cfg: dict, frames: list[int], expect_source: str | None = None) -> dict[int, bytes]:
+        from wavegen.remote import SourceMismatch, source_hash as running
+
+        here = running()                       # the code this container actually runs
+        if expect_source is not None and expect_source != here:
+            raise SourceMismatch(f"this container runs wavegen {here}, the job expects {expect_source}; "
+                                 "a deploy changed the app mid-job: redeploy and re-run")
         import copy
         import tempfile
         from pathlib import Path
@@ -103,6 +111,7 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
     batch not yet finished and stops its containers, so nothing keeps billing after the CLI exits."""
 
     def call(cfg: dict, batches: list[list[int]], parallel: int) -> Iterable[dict[int, bytes]]:
+        local = source_hash()                  # every batch checks it against the code it runs on
         try:
             cls = modal.Cls.from_name(APP_NAME, "Renderer")
         except modal.exception.NotFoundError:
@@ -116,7 +125,7 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
         window = max(4, 2 * parallel)          # batches start roughly in order: poll only the oldest
         try:
             for b in batches:
-                pending.append(renderer.render.spawn(cfg, b))
+                pending.append(renderer.render.spawn(cfg, b, expect_source=local))
             while pending:
                 progressed = False
                 for fc in list(pending[:window]):

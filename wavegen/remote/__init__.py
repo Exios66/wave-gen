@@ -67,6 +67,10 @@ def source_hash(root: Path | None = None) -> str:
     return h.hexdigest()[:16]
 
 
+class SourceMismatch(RuntimeError):
+    """Raised inside a remote container whose wavegen code differs from the caller's."""
+
+
 DEPLOYING = "deploying"               # recorded while a deploy is under way, or after one failed
 
 
