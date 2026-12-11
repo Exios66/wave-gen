@@ -8,7 +8,7 @@ from pathlib import Path
 def build_scene(cfg: dict, blend_path: str | Path | None = None) -> dict:
     import bpy
 
-    from . import architecture, atmosphere, camera, nature, props, render, screensaver
+    from . import architecture, atmosphere, camera, nature, plaza, props, render, screensaver
 
     from .. import layout
     layout.check(cfg)                            # a bad layout is refused before the open scene is reset
@@ -24,7 +24,7 @@ def build_scene(cfg: dict, blend_path: str | Path | None = None) -> dict:
     sc = bpy.context.scene
     sc.name = cfg["name"]
     render.configure(cfg)
-    arch = architecture.build(cfg)
+    arch = (plaza.build if cfg.get("kind") == "plaza" else architecture.build)(cfg)
     pr = props.build(cfg, emblem_images)
     atmosphere.build(cfg, arch["bounds"])
     nature.build(cfg, arch["bounds"])

@@ -46,3 +46,11 @@ def eval_expr(expr: str, frame: float) -> float:
                                             "ceil", "fmod", "sqrt", "pi", "radians", "degrees")}
     names.update(frame=frame, abs=abs, min=min, max=max)
     return float(eval(expr, {"__builtins__": {}}, names))  # noqa: S307 - our own expressions
+
+
+def phase_expr(turns: int, n_frames: int) -> str:
+    """A phase ramp in whole turns: grows by ``turns`` per loop, so ``fract(phase)`` is seamless.
+
+    For scrolling patterns (rain). Loop checks compare values named ``phase`` modulo 1.
+    """
+    return f"(frame-1)*{turns / n_frames:.12g}"

@@ -75,7 +75,7 @@ def test_a_parent_named_by_file_or_path_still_hangs_under_it(tmp_path, monkeypat
     ents = {x["name"]: x for x in catalog.entries()}
     assert ents["byfile"]["extends"] == ents["bypath"]["extends"] == "poolrooms"
     roots = [ln for ln in catalog.tree(list(ents.values())).splitlines() if not ln.startswith(("├", "└", "│", " "))]
-    assert roots == ["poolrooms"]
+    assert "poolrooms" in roots and not {"byfile", "bypath"} & set(roots)
 
 
 def test_page_written_without_rendering_does_not_link_missing_thumbnails(tmp_path, monkeypatch):

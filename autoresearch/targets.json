@@ -1,7 +1,20 @@
 {
   "poolrooms": {
     "preset": "wavegen/presets/poolrooms.json",
-    "refs": ["docs/ref/video/v25.jpg", "docs/ref/video/v50.jpg", "docs/ref/video/v75.jpg"],
+    "refs": [
+      "docs/ref/video/v25.jpg",
+      "docs/ref/video/v50.jpg",
+      "docs/ref/video/v75.jpg"
+    ],
+    "frame": 1
+  },
+  "plaza": {
+    "preset": "wavegen/presets/rain_plaza.json",
+    "refs": [
+      "docs/ref/plaza/tv1.jpg",
+      "docs/ref/plaza/tv4.jpg",
+      "docs/ref/plaza/tv7.jpg"
+    ],
     "frame": 1
   }
 }

@@ -213,3 +213,22 @@ def test_diffusion_is_off_by_default_and_on_in_poolrooms():
     assert "gblur" not in off
     assert 0.1 <= config.load("poolrooms")["post"]["diffusion"] <= 0.5
     assert "gblur" in post.filtergraph({**config.load("poolrooms")["post"], "halation": 0}, 1280, 720)
+
+
+def test_ungraded_16bit_rgba_png_is_not_posterized(tmp_path):
+    # Blender writes 16-bit RGBA PNGs; with the grade off nothing converted them before the
+    # screen blend, which then posterized smooth gradients into pink and green bands
+    w, h = 160, 90
+    src = tmp_path / "frame.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"gradients=s={w}x{h}:c0=0x8899aa:c1=0xd09060:x0=0:y0=0:x1={w}:y1={h}",
+                    "-frames:v", "1", "-pix_fmt", "rgba64be", str(src)], check=True)
+    pc = {**config.DEFAULTS["post"], "grade": False, "grain": 0, "vignette": 0, "chroma_shift": 0}
+    dec = ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    ref = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), *dec], capture_output=True, check=True).stdout
+    got = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-filter_complex", post.filtergraph(pc, w, h),
+                          "-map", "[vout]", *dec], capture_output=True, check=True).stdout
+    a = np.frombuffer(ref, np.uint8).reshape(h, w, 3).astype(int)
+    b = np.frombuffer(got, np.uint8).reshape(h, w, 3).astype(int)
+    # the halation screen-blend only brightens, a little; it never swaps hues
+    assert np.abs(b - a).max() < 40

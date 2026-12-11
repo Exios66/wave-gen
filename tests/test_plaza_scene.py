@@ -1,0 +1,139 @@
+"""The plaza scene in Blender: skipped where bpy isn't installed."""
+import pytest
+
+from wavegen import config
+
+bpy = pytest.importorskip("bpy")
+from wavegen.scene import build_scene  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def plaza():
+    cfg = config.load("rain_plaza", ["render.seconds=4", "render.fps=15"])
+    build_scene(cfg)
+    return cfg
+
+
+def test_plaza_has_its_parts_and_no_poolroom(plaza):
+    names = set(bpy.data.objects.keys())
+    for n in ("Ground", "Facade", "Facade.groundfloor", "Cantilever", "Lobby", "Lobby.lamp"):
+        assert n in names, n
+    assert sum(n.startswith("Far.") for n in names) == len(plaza["plaza"]["far_blocks"])
+    assert sum(n.startswith("Tree.") for n in names) == len(plaza["plaza"]["trees"])
+    assert sum(n.startswith("Planter.") for n in names) == len(plaza["plaza"]["trees"])
+    assert sum(n.startswith("Bollard.") and not n.endswith(".light") for n in names) == len(plaza["plaza"]["bollards"])
+    assert sum(n.startswith("Rain.") for n in names) == len(plaza["plaza"]["rain"]["layers"])
+    for n in ("Water", "Computer.body", "Wall.back", "Ceiling"):
+        assert n not in names, n
+
+
+def test_facade_spans_its_line_and_height(plaza):
+    f = bpy.data.objects["Facade"]
+    fc = plaza["plaza"]["facade"]
+    zs = [(f.matrix_world @ v.co).z for v in f.data.vertices]
+    assert max(zs) == pytest.approx(fc["height"], abs=0.05)
+    assert f.dimensions.x == pytest.approx(
+        ((fc["end"][0] - fc["start"][0]) ** 2 + (fc["end"][1] - fc["start"][1]) ** 2) ** 0.5, abs=0.05)
+
+
+def test_ground_is_wet_and_rain_ripples_the_puddles(plaza):
+    nodes = bpy.data.materials["WetPaving"].node_tree.nodes
+    assert "puddles" in nodes and "rain_ripples" in nodes
+    assert bpy.data.materials["WetPaving"].node_tree.animation_data.drivers
+
+
+def test_rain_falls(plaza):
+    sc = bpy.context.scene
+    nt = bpy.data.materials["Rain"].node_tree
+    sc.frame_set(1)
+    a = nt.nodes["rain_phase"].outputs[0].default_value
+    sc.frame_set(20)
+    assert nt.nodes["rain_phase"].outputs[0].default_value != a
+
+
+def test_plaza_loops_seamlessly(plaza):
+    from wavegen.scene.loopcheck import loop_mismatches
+    assert loop_mismatches(plaza) == []
+
+
+def test_facade_frame_stands_proud_of_the_windows(plaza):
+    """Brutalist relief: piers and floor beams stand ``relief`` metres in front of the window wall."""
+    fc = plaza["plaza"]["facade"]
+    frame = bpy.data.objects["Facade.frame"]
+    wall = bpy.data.objects["Facade"]
+    cam = __import__("mathutils").Vector(plaza["camera"]["location"])
+
+    def nearest(o):
+        return min((o.matrix_world @ v.co - cam).length for v in o.data.vertices)
+    assert nearest(frame) < nearest(wall)
+    # one pier per bay boundary, one beam per storey line above the ground floor
+    length = ((fc["end"][0] - fc["start"][0]) ** 2 + (fc["end"][1] - fc["start"][1]) ** 2) ** 0.5
+    assert len(frame.data.polygons) >= 6 * (int(length // fc["bay"]) + 1)
+
+
+def test_a_flat_facade_has_no_frame():
+    cfg = config.load("rain_plaza", ["plaza.facade.relief=0", "render.seconds=2", "render.fps=10"])
+    build_scene(cfg)
+    assert "Facade.frame" not in bpy.data.objects
+
+
+def test_bollard_tops_glow_where_they_can_be_seen(plaza):
+    b = plaza["plaza"]["bollard"]
+    o = bpy.data.objects["Bollard.0"]
+    glow = o.data.materials.find("BollardGlow")
+    top = lambda faces: max((o.matrix_world @ o.data.vertices[v].co).z for f in faces for v in f.vertices)
+    lit = [f for f in o.data.polygons if f.material_index == glow]
+    body = [f for f in o.data.polygons if f.material_index != glow]
+    assert top(lit) == pytest.approx(b["height"], abs=0.01)   # the glowing cap is the top of the bollard
+    assert top(body) < top(lit)                                # not buried inside the body
+
+
+def _bounds(name):
+    o = bpy.data.objects[name]
+    pts = [o.matrix_world @ v.co for v in o.data.vertices]
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+def test_soffit_lamp_hangs_on_the_courtyard_side_of_the_lobby(plaza):
+    # the camera looks up +y from the courtyard: the lamp must sit between it and the glass
+    (lx0, ly0, _), _ = _bounds("Lobby")
+    (cx0, cy0, _), (cx1, _, cz0) = _bounds("Cantilever")[0], _bounds("Cantilever")[1]
+    for name in ("Lobby.lamp", "Lobby.lampshade"):
+        x, y, _ = bpy.data.objects[name].location
+        assert cy0 < y < ly0, name
+        assert cx0 < x < cx1, name
+
+
+def test_lobby_does_not_share_faces_with_the_soffit_or_the_ground(plaza):
+    (_, _, lz0), (_, _, lz1) = _bounds("Lobby")
+    (_, _, cz0), _ = _bounds("Cantilever")
+    assert lz0 > 0.0                    # the ground's top is z = 0
+    assert lz1 < cz0                    # the cantilever's underside
+
+
+def test_rain_ripples_travel_round_a_circle_not_back_and_forth(plaza):
+    nt = bpy.data.materials["WetPaving"].node_tree
+    exprs = {fc.data_path: fc.driver.expression for fc in nt.animation_data.drivers}
+    w = [e for p, e in exprs.items() if "rain_ripples" in p and "W" in p]
+    other = [e for p, e in exprs.items() if "rain_ripples_orbit" in p]
+    assert w and "cos(" in w[0]
+    assert other and "sin(" in other[0]   # the second axis of the circle
+
+
+def _build(*sets):
+    cfg = config.load("rain_plaza", ["render.seconds=4", "render.fps=15", *sets])
+    build_scene(cfg)
+    return cfg
+
+
+@pytest.mark.parametrize("res", [[640, 360], [512, 512], [360, 640]])
+def test_rain_cards_reach_below_the_frame_at_any_aspect(res):
+    from bpy_extras.object_utils import world_to_camera_view
+    _build(f"render.resolution={res}", "camera.drift.amplitude=[0,0,0]", "camera.drift.target_amplitude=[0,0,0]")
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    for o in (o for o in bpy.data.objects if o.name.startswith("Rain.")):
+        ys = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).y for v in o.data.vertices]
+        xs = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).x for v in o.data.vertices]
+        assert min(ys) < 0 and max(ys) > 1, (o.name, res)
+        assert min(xs) < 0 and max(xs) > 1, (o.name, res)

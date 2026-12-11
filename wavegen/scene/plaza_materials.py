@@ -1,0 +1,255 @@
+"""Materials for the rain plaza: wet slab paving, a precast facade with a window grid,
+lobby glazing, concrete and loop-safe rain streaks."""
+from __future__ import annotations
+
+from ..loop import circle_expr, phase_expr
+from . import materials as M
+from .materials import _math, _new, _rgb, principled
+from .util import drive
+
+
+def _smooth(nt, value, lo, hi):
+    n = nt.nodes.new("ShaderNodeMapRange")
+    n.interpolation_type = "SMOOTHSTEP"
+    nt.links.new(value, n.inputs["Value"])
+    n.inputs["From Min"].default_value = lo
+    n.inputs["From Max"].default_value = hi
+    return n.outputs["Result"]
+
+
+def _mix_rgb(nt, fac, a, b, blend="MIX"):
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    m.blend_type = blend
+    for sock, v in (("Factor", fac), ("A", a), ("B", b)):
+        if isinstance(v, (int, float)):
+            m.inputs[sock].default_value = v
+        elif isinstance(v, (list, tuple)):
+            m.inputs[sock].default_value = _rgb(v)
+        else:
+            nt.links.new(v, m.inputs[sock])
+    return m.outputs["Result"]
+
+
+def wet_paving(name: str, g: dict, n_frames: int):
+    """Large stone slabs, darkened and glossy where rain stands in puddles; the puddles ripple."""
+    mat, nt, out = _new(name)
+    joint, cell = M.tile_grid(nt, g["slab"], g["joint"])
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+    wn.noise_dimensions = "3D"
+    nt.links.new(cell, wn.inputs["Vector"])
+    vary = _math(nt, "ADD", 1.0 - g["jitter"], _math(nt, "MULTIPLY", wn.outputs["Value"], 2 * g["jitter"]))
+    # fine speckle of the stone
+    grain = nt.nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value = 18.0
+    grain.inputs["Detail"].default_value = 6.0
+    stone = _mix_rgb(nt, 1.0, g["color"], _math(nt, "MULTIPLY", vary,
+                                                  _math(nt, "ADD", 0.85, _math(nt, "MULTIPLY", grain.outputs["Fac"], 0.3))),
+                     "MULTIPLY")
+    color = _mix_rgb(nt, joint, stone, g["joint_color"])
+    # puddles: a low-frequency noise thresholded so ``puddles`` of the ground is under water
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    pn = nt.nodes.new("ShaderNodeTexNoise")
+    pn.name = "puddles"
+    pn.inputs["Scale"].default_value = g["puddle_scale"]
+    pn.inputs["Detail"].default_value = 3.0
+    pn.inputs["Roughness"].default_value = 0.6
+    nt.links.new(geo.outputs["Position"], pn.inputs["Vector"])
+    thr = 0.62 - 0.24 * g["puddles"]
+    puddle = _smooth(nt, pn.outputs["Fac"], thr - 0.025, thr + 0.025)
+    color = _mix_rgb(nt, puddle, color, _mix_rgb(nt, 1.0, color, [0.55, 0.57, 0.6], "MULTIPLY"))
+    p = principled(nt, g["color"], g["roughness"])
+    nt.links.new(color, p.inputs["Base Color"])
+    rough = nt.nodes.new("ShaderNodeMapRange")
+    nt.links.new(puddle, rough.inputs["Value"])
+    rough.inputs["To Min"].default_value = g["roughness"]
+    rough.inputs["To Max"].default_value = 0.02
+    nt.links.new(rough.outputs[0], p.inputs["Roughness"])
+    # rain hitting the water: fine 4D noise moved round a circle, whole turns per loop
+    rip = nt.nodes.new("ShaderNodeTexNoise")
+    rip.name = "rain_ripples"
+    rip.noise_dimensions = "4D"
+    rip.inputs["Scale"].default_value = g["ripple_scale"]
+    rip.inputs["Detail"].default_value = 1.0
+    # W and the orbit's z trace a circle together, so the ripples keep moving
+    # one way round instead of swinging back over the same path.
+    orbit = nt.nodes.new("ShaderNodeCombineXYZ")
+    orbit.name = "rain_ripples_orbit"
+    moved = nt.nodes.new("ShaderNodeVectorMath")
+    moved.operation = "ADD"
+    nt.links.new(geo.outputs["Position"], moved.inputs[0])
+    nt.links.new(orbit.outputs["Vector"], moved.inputs[1])
+    nt.links.new(moved.outputs["Vector"], rip.inputs["Vector"])
+    drive(nt, 'nodes["rain_ripples"].inputs["W"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "cos"))
+    drive(nt, 'nodes["rain_ripples_orbit"].inputs["Z"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "sin"))
+    height = _math(nt, "ADD", _math(nt, "MULTIPLY", rip.outputs["Fac"], _math(nt, "MULTIPLY", puddle, 1.0)),
+                   _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
+                         _math(nt, "SUBTRACT", 1.0, puddle)))
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = g["ripple_strength"]
+    bump.inputs["Distance"].default_value = 0.01
+    nt.links.new(height, bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    nt.links.new(p.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def concrete(name: str, color, roughness: float = 0.75):
+    """Board-marked precast concrete: mottled, with faint horizontal formwork lines."""
+    mat, nt, out = _new(name)
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mott = nt.nodes.new("ShaderNodeTexNoise")
+    mott.inputs["Scale"].default_value = 0.7
+    mott.inputs["Detail"].default_value = 8.0
+    nt.links.new(coord.outputs["Object"], mott.inputs["Vector"])
+    streak = nt.nodes.new("ShaderNodeTexNoise")      # rain streaking down the face
+    streak.inputs["Scale"].default_value = 3.0
+    smap = nt.nodes.new("ShaderNodeMapping")
+    smap.inputs["Scale"].default_value = (6.0, 6.0, 0.3)
+    nt.links.new(coord.outputs["Object"], smap.inputs["Vector"])
+    nt.links.new(smap.outputs[0], streak.inputs["Vector"])
+    shade = _math(nt, "MULTIPLY", _math(nt, "ADD", 0.75, _math(nt, "MULTIPLY", mott.outputs["Fac"], 0.45)),
+                  _math(nt, "ADD", 0.85, _math(nt, "MULTIPLY", streak.outputs["Fac"], 0.25)))
+    c = _mix_rgb(nt, 1.0, color, shade, "MULTIPLY")
+    p = principled(nt, color, roughness)
+    nt.links.new(c, p.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.25
+    nt.links.new(mott.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    nt.links.new(p.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def _object_xz(nt):
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(coord.outputs["Object"], sep.inputs[0])
+    return sep.outputs["X"], sep.outputs["Z"]
+
+
+def _band(nt, value, period, share):
+    """1 inside the middle ``share`` of each ``period`` along ``value``, else 0 (soft edges)."""
+    f = _math(nt, "FRACT", _math(nt, "DIVIDE", value, period))
+    d = _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", f, 0.5))
+    return _smooth(nt, d, share / 2 + 0.01, share / 2 - 0.01)
+
+
+def facade(name: str, f: dict, seed: int):
+    """Precast facade in object space (X along the face, Z up, from the ground floor's top):
+    a grid of bays, each a recessed window that is dark glass or lit warm from inside."""
+    mat, nt, out = _new(name)
+    x, z = _object_xz(nt)
+    win = _math(nt, "MULTIPLY", _band(nt, x, f["bay"], f["window"][0]), _band(nt, z, f["floor_height"], f["window"][1]))
+    cell = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(_math(nt, "FLOOR", _math(nt, "DIVIDE", x, f["bay"])), cell.inputs[0])
+    nt.links.new(_math(nt, "FLOOR", _math(nt, "DIVIDE", z, f["floor_height"])), cell.inputs[1])
+    cell.inputs[2].default_value = seed * 0.137
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+    wn.noise_dimensions = "3D"
+    nt.links.new(cell.outputs[0], wn.inputs["Vector"])
+    lit = _math(nt, "LESS_THAN", wn.outputs["Value"], f["lit"])
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(wn.outputs["Color"], sep.inputs[0])
+    level = _math(nt, "MULTIPLY", f["window_strength"], _math(nt, "ADD", 0.4, sep.outputs[0]))
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = _rgb(f["window_light"])
+    nt.links.new(_math(nt, "MULTIPLY", level, lit), em.inputs["Strength"])
+    glass = principled(nt, f["glass"], 0.06)
+    glass.inputs["Specular IOR Level"].default_value = 0.8
+    add = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(glass.outputs[0], add.inputs[0])
+    nt.links.new(em.outputs[0], add.inputs[1])
+    # concrete between the windows; a darker reveal ring around each window reads as depth
+    reveal = _math(nt, "MULTIPLY", _band(nt, x, f["bay"], min(0.98, f["window"][0] + 0.12)),
+                   _band(nt, z, f["floor_height"], min(0.98, f["window"][1] + 0.14)))
+    mott = nt.nodes.new("ShaderNodeTexNoise")
+    mott.inputs["Scale"].default_value = 0.5
+    mott.inputs["Detail"].default_value = 8.0
+    shade = _math(nt, "ADD", 0.75, _math(nt, "MULTIPLY", mott.outputs["Fac"], 0.45))
+    shade = _math(nt, "MULTIPLY", shade, _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", reveal, 0.45)))
+    stone = principled(nt, f["color"], 0.8)
+    nt.links.new(_mix_rgb(nt, 1.0, f["color"], shade, "MULTIPLY"), stone.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.08
+    nt.links.new(_math(nt, "SUBTRACT", 1.0, reveal), bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], stone.inputs["Normal"])
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(win, mix.inputs["Fac"])
+    nt.links.new(stone.outputs[0], mix.inputs[1])
+    nt.links.new(add.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def glazing(name: str, light, strength: float, mullion: float):
+    """A lit glass wall: warm interior glow broken by dark mullions every ``mullion`` metres
+    (measured along whichever horizontal axis the face runs)."""
+    mat, nt, out = _new(name)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+    sn = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sp.inputs[0])
+    nt.links.new(geo.outputs["Normal"], sn.inputs[0])
+    faces_y = _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", sn.outputs["Y"]), 0.5)
+    along = _math(nt, "ADD", _math(nt, "MULTIPLY", sp.outputs["X"], faces_y),
+                  _math(nt, "MULTIPLY", sp.outputs["Y"], _math(nt, "SUBTRACT", 1.0, faces_y)))
+    pane = _band(nt, along, mullion, 0.94)
+    # glow falls off toward the top of the glass: lamps are inside, near the ceiling
+    glow = nt.nodes.new("ShaderNodeTexNoise")
+    glow.inputs["Scale"].default_value = 0.3
+    nt.links.new(geo.outputs["Position"], glow.inputs["Vector"])
+    level = _math(nt, "MULTIPLY", strength, _math(nt, "ADD", 0.7, _math(nt, "MULTIPLY", glow.outputs["Fac"], 0.6)))
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = _rgb(light)
+    nt.links.new(_math(nt, "MULTIPLY", level, pane), em.inputs["Strength"])
+    glass = principled(nt, (0.02, 0.02, 0.02), 0.05)
+    add = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(glass.outputs[0], add.inputs[0])
+    nt.links.new(em.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def rain(name: str, r: dict, n_frames: int):
+    """Falling streaks on a camera-facing card (UV 0..1). Each column scrolls down a whole
+    number of pattern repeats per loop, so the rain loops without a seam."""
+    mat, nt, out = _new(name)
+    phase = nt.nodes.new("ShaderNodeValue")
+    phase.name = "rain_phase"
+    drive(nt, 'nodes["rain_phase"].outputs[0].default_value', phase_expr(1, n_frames))
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(coord.outputs["UV"], sep.inputs[0])
+    info = nt.nodes.new("ShaderNodeObjectInfo")
+    ucols = _math(nt, "MULTIPLY", sep.outputs["X"], r["columns"])
+    col = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(_math(nt, "FLOOR", ucols), col.inputs[0])
+    nt.links.new(_math(nt, "MULTIPLY", info.outputs["Random"], 97.0), col.inputs[1])
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+    wn.noise_dimensions = "3D"
+    nt.links.new(col.outputs[0], wn.inputs["Vector"])
+    rnd = wn.outputs["Value"]
+    # whole turns per loop: cycles + 0..2 by column, so columns fall at different speeds
+    speed = _math(nt, "ADD", r["cycles"], _math(nt, "FLOOR", _math(nt, "MULTIPLY", rnd, 2.999)))
+    repeats = 3.0  # streak repeats down the card
+    f = _math(nt, "FRACT", _math(nt, "ADD", _math(nt, "ADD", _math(nt, "MULTIPLY", sep.outputs["Y"], repeats),
+                                                    _math(nt, "MULTIPLY", rnd, 7.0)),
+                                  _math(nt, "MULTIPLY", phase.outputs[0], speed)))
+    tail = _smooth(nt, f, r["length"], 0.0)                 # bright head fading up the streak
+    xl = _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", _math(nt, "FRACT", ucols), 0.5))
+    thin = _smooth(nt, xl, r["width"], 0.0)
+    alpha = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", tail, thin), r["strength"], clamp=True)
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = _rgb(r["color"])
+    em.inputs["Strength"].default_value = 1.0
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(alpha, mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    if hasattr(mat, "surface_render_method"):        # EEVEE Next; older Blender has no such setting
+        mat.surface_render_method = "BLENDED"
+    return mat

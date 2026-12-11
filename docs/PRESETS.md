@@ -18,6 +18,7 @@ poolrooms
 │   └── moonlit_conservatory
 │       └── moonlit_conservatory_doorway
 └── rose_natatorium
+rain_plaza
 ```
 
 ## catenary_nave
@@ -128,6 +129,15 @@ After hours: the cove dimmed, a deep blue room lit by the alcove lamps, a magent
 - Builds on `poolrooms` (lineage: poolrooms_night -> poolrooms)
 - Tags: mood, night, blue, neon
 - Changes: palette (10), lights (4), atmosphere (2), computer (1), render (4), audio (4), post (2), pool (2)
+
+## rain_plaza
+
+![rain_plaza](presets/rain_plaza.jpg)
+
+Blue hour in a brutalist office courtyard, in rain: wet slab paving full of mirror puddles, a precast facade of warm and dark windows, an amber glass lobby under a cantilevered block, uplit trees and bollards.
+
+- A root design: every value is its own
+- Tags: outdoor, rain, dusk, concrete, plaza
 
 ## rose_natatorium
 

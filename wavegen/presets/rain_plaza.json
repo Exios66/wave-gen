@@ -1,0 +1,190 @@
+{
+  "name": "rain_plaza",
+  "description": "Blue hour in a brutalist office courtyard, in rain: wet slab paving full of mirror puddles, a precast facade of warm and dark windows, an amber glass lobby under a cantilevered block, uplit trees and bollards.",
+  "tags": [
+    "outdoor",
+    "rain",
+    "dusk",
+    "concrete",
+    "plaza"
+  ],
+  "kind": "plaza",
+  "computer": {
+    "enabled": false
+  },
+  "desk": {
+    "enabled": false
+  },
+  "camera": {
+    "location": [
+      0.0,
+      0.0,
+      1.7
+    ],
+    "target": [
+      0.0,
+      20.0,
+      2.6
+    ],
+    "lens": 24.0,
+    "focus_on": 20.0,
+    "drift": {
+      "amplitude": [
+        0.05,
+        0.04,
+        0.015
+      ],
+      "target_amplitude": [
+        0.12,
+        0.0,
+        0.05
+      ]
+    },
+    "sweep": {
+      "amplitude": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "target_amplitude": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cycles": 1
+    }
+  },
+  "lights": {
+    "accent_power": 0.0,
+    "world_strength": 1.6
+  },
+  "atmosphere": {
+    "haze_density": 0.012,
+    "haze_anisotropy": 0.3,
+    "dust_count": 0
+  },
+  "render": {
+    "exposure": -0.2
+  },
+  "palette": {
+    "world": [
+      0.3,
+      0.5,
+      0.72
+    ],
+    "haze": [
+      0.6,
+      0.72,
+      0.84
+    ],
+    "leaf": [
+      0.3,
+      0.55,
+      0.2
+    ]
+  },
+  "post": {
+    "grade": false,
+    "pink_wash": {
+      "strength": 0.0
+    },
+    "chroma_shift": 0,
+    "halation": 0.2
+  },
+  "audio": {
+    "layers": [
+      {
+        "type": "room_tone",
+        "stem": "room",
+        "level": 0.16,
+        "hiss": 0.35
+      },
+      {
+        "type": "drips",
+        "stem": "room",
+        "level": 0.12,
+        "per_minute": 40
+      },
+      {
+        "type": "pad",
+        "stem": "pad",
+        "level": 0.45
+      }
+    ]
+  },
+  "plaza": {
+    "ground": {
+      "color": [
+        0.38,
+        0.42,
+        0.45
+      ],
+      "joint_color": [
+        0.1,
+        0.11,
+        0.12
+      ],
+      "puddles": 0.5,
+      "roughness": 0.16
+    },
+    "facade": {
+      "color": [
+        0.34,
+        0.4,
+        0.43
+      ],
+      "window_strength": 3.0,
+      "window_light": [
+        1.0,
+        0.42,
+        0.12
+      ],
+      "lobby_light": [
+        1.0,
+        0.36,
+        0.09
+      ],
+      "lobby_strength": 0.9
+    },
+    "cantilever": {
+      "min": [
+        -20.0,
+        12.0,
+        4.4
+      ],
+      "max": [
+        -3.0,
+        26.0,
+        18.0
+      ],
+      "lobby_inset": 2.0
+    },
+    "trees": [
+      [
+        9.0,
+        32.0,
+        9.5
+      ],
+      [
+        -3.5,
+        50.0,
+        7.0
+      ],
+      [
+        10.5,
+        60.0,
+        8.0
+      ]
+    ],
+    "planter": {
+      "size": [
+        6.0,
+        3.0,
+        0.5
+      ]
+    },
+    "rain": {
+      "strength": 0.15
+    }
+  }
+}

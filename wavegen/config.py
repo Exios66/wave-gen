@@ -25,6 +25,7 @@ PRESET_DIR = Path(__file__).parent / "presets"
 DEFAULTS: dict = {
     "name": "poolrooms",
     "seed": 4290,
+    "kind": "poolroom",               # poolroom (the interior rooms) | plaza (outdoor courtyard in rain)
     "render": {
         "engine": "cycles",          # cycles | eevee
         "device": "AUTO",            # AUTO | CPU | GPU  (Cycles only)
@@ -261,6 +262,47 @@ DEFAULTS: dict = {
             {"type": "pad", "stem": "pad", "level": 0.55},
         ],
     },
+    # outdoor courtyard ("kind": "plaza"); metres, ground at z=0, the camera looks roughly +Y
+    "plaza": {
+        "ground": {
+            "size": [90.0, 140.0],
+            "slab": 1.2, "joint": 0.018,
+            "color": [0.16, 0.17, 0.18], "joint_color": [0.04, 0.045, 0.05], "jitter": 0.04,
+            "puddles": 0.5,            # share of the ground under standing water, 0..1
+            "puddle_scale": 0.12,      # puddle noise frequency (1/m)
+            "roughness": 0.32,         # wet stone outside the puddles
+            "ripple_scale": 35.0, "ripple_strength": 0.12, "ripple_cycles": 12,
+        },
+        "facade": {
+            "start": [17.0, 0.0], "end": [-1.0, 90.0],   # the face toward the plaza, left to right as seen
+            "height": 22.0, "depth": 3.0,
+            "relief": 0.7,             # piers and floor beams stand this far proud of the windows (0 = flat)
+            "ground_floor": 4.2, "floor_height": 3.6, "bay": 3.2,
+            "window": [0.62, 0.5],     # share of a bay (wide, tall) that is glass
+            "lit": 0.3,                # share of upper windows lit from inside
+            "color": [0.2, 0.22, 0.23],
+            "glass": [0.02, 0.025, 0.03],
+            "window_light": [1.0, 0.5, 0.2], "window_strength": 5.0,
+            "lobby_light": [1.0, 0.55, 0.28], "lobby_strength": 3.0,
+        },
+        "cantilever": {
+            "enabled": True,
+            "min": [-24.0, 4.0, 4.6], "max": [-3.5, 21.0, 18.0],
+            "lobby_inset": 2.5,        # the glass lobby sits this far in under the block
+            "lamp_power": 400.0, "lamp_color": [1.0, 0.75, 0.45],
+        },
+        "far_blocks": [[-34.0, 95.0, 14.0, 12.0, 34.0], [-14.0, 110.0, 16.0, 10.0, 26.0]],  # x, y, w, d, h
+        "trees": [[8.5, 32.0, 6.0], [-4.5, 46.0, 5.0], [10.0, 58.0, 5.5]],                   # x, y, height
+        "planter": {"size": [3.2, 3.2, 0.55], "uplight": 120.0},
+        "bollards": [[4.0, 20.0], [6.5, 30.0], [3.0, 40.0], [-8.0, 22.0], [-2.0, 30.0], [1.0, 52.0]],
+        "bollard": {"height": 0.9, "radius": 0.11, "power": 25.0, "color": [0.85, 0.92, 1.0]},
+        "rain": {
+            "layers": [3.0, 6.0, 12.0],  # distance in front of the camera
+            "columns": 90.0,             # streak columns across a layer
+            "length": 0.18, "width": 0.06, "strength": 0.35, "cycles": 30,
+            "color": [0.75, 0.82, 0.9],
+        },
+    },
     "post": {
         "grade": True,
         "halation": 0.22,
@@ -287,6 +329,9 @@ def deep_merge(base: dict, over: dict) -> dict:
 
 
 LIBRARY_KEYS = ("extends", "description", "tags")
+KINDS = ("poolroom", "plaza")
+# counts of repeats per loop that a shader multiplies straight into its pattern: a fraction leaves a seam
+WHOLE_CYCLES = ("plaza.ground.ripple_cycles", "plaza.rain.cycles")
 
 
 def library_dirs() -> list[Path]:
@@ -434,9 +479,17 @@ def load(preset: str | None = None, overrides: list[str] | None = None) -> dict:
         cfg["name"] = leaf.get("name", leaf_path.stem)
     for item in overrides or []:
         set_dotted(cfg, item)
+    if cfg.get("kind") not in KINDS:
+        raise ValueError(f"unknown scene kind {cfg.get('kind')!r} (have: {', '.join(KINDS)})")
     bad = wrong_types(cfg, DEFAULTS)
     if bad:
         raise ValueError(f"these settings need a number (a section, an object): {', '.join(bad)}")
+    for key in WHOLE_CYCLES:
+        v = cfg
+        for part in key.split("."):
+            v = v[part]
+        if float(v) != int(v):
+            raise ValueError(f"{key}={v} must be a whole number: the loop has to end where it began")
     return cfg
 
 
@@ -532,5 +585,34 @@ def mutate(cfg: dict, seed: int, strength: float = 1.0) -> dict:
     cam["lens"] = rng.choice([22.0, 24.0, 24.0, 28.0])
     c["computer"]["rotation_z"] = rng.uniform(18, 36)
     c["audio"]["chords"] = rng.sample(cfg["audio"]["chords"], len(cfg["audio"]["chords"]))
+    if c.get("kind") == "plaza":
+        _mutate_plaza(c, rng, s)
     layout.refit_nature(cfg, c)                 # plants follow the new walls and pool
     return c
+
+
+def _mutate_plaza(c: dict, rng: random.Random, s: float) -> None:
+    """The plaza's own layout: facade rhythm and lit windows, the cantilever's footprint,
+    where the trees stand, how wet the ground is."""
+    pz = c["plaza"]
+    fac = pz["facade"]
+    fac["bay"] = round(fac["bay"] * (1 + rng.uniform(-0.2, 0.25) * s), 3)
+    fac["floor_height"] = round(fac["floor_height"] * (1 + rng.uniform(-0.1, 0.12) * s), 3)
+    fac["lit"] = round(min(0.9, max(0.05, fac["lit"] + rng.uniform(-0.15, 0.2) * s)), 3)
+    fac["window_light"] = _jitter(rng, fac["window_light"], 0.06 * s)
+    fac["lobby_light"] = _jitter(rng, fac["lobby_light"], 0.05 * s)
+    cant = pz["cantilever"]
+    lo, hi = list(cant["min"]), list(cant["max"])
+    inset = cant["lobby_inset"]
+    for i in (0, 1):                            # slide and stretch the footprint in plan
+        size = hi[i] - lo[i]
+        least = max(2.0, inset * (i + 1) + 1.0)   # the lobby is inset on one side in x, both in y
+        shift = rng.uniform(-0.15, 0.15) * size * s
+        grow = size * rng.uniform(-0.15, 0.2) * s
+        lo[i], hi[i] = round(lo[i] + shift, 2), round(lo[i] + shift + max(least, size + grow), 2)
+    hi[2] = round(max(lo[2] + 4.0, hi[2] * (1 + rng.uniform(-0.15, 0.15) * s)), 2)
+    cant["min"], cant["max"] = lo, hi
+    pz["trees"] = [[round(x + rng.uniform(-2.5, 2.5) * s, 2), round(y + rng.uniform(-4, 4) * s, 2),
+                    round(h * (1 + rng.uniform(-0.2, 0.2) * s), 2)] for x, y, h in pz["trees"]]
+    g = pz["ground"]
+    g["puddles"] = round(min(0.9, max(0.1, g["puddles"] + rng.uniform(-0.15, 0.15) * s)), 3)
