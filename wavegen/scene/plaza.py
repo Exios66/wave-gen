@@ -75,7 +75,23 @@ def _facade(cfg, col, cam):
     e = (f["end"][0] + back[0] * inset, f["end"][1] + back[1] * inset)
     glaze = PM.glazing("FacadeGlazing", f["lobby_light"], f["lobby_strength"], f["bay"] / 2)
     _slab("Facade.groundfloor", length, f["depth"] - inset, 0.0, f["ground_floor"], col, glaze, s, e, cam)
+    if cfg["plaza"]["crt_window"]["enabled"]:
+        _crt_window(cfg, col, cam)
     return upper
+
+
+def _crt_window(cfg, col, cam):
+    """An unlit office behind the window CRT: dark glass over that one window, just proud of the
+    face, so the screensaver glows against the dark whatever the lit-window pattern says."""
+    from ..plaza_crt import resolve, window
+    f = cfg["plaza"]["facade"]
+    w = window(f, cam, *resolve(f, cfg["plaza"]["crt_window"]))
+    (x, y, z), (ux, uy), (nx, ny) = w["sill"], w["along"], w["out"]
+    half, tall = w["size"][0] / 2, w["size"][1]
+    o = box("Facade.crt_window", (-half, 0.0, z), (half, 0.01, z + tall), col,
+            M.dark("CrtWindowGlass", f["glass"], 0.06))
+    o.matrix_world = Matrix.Translation((x + nx * 0.005, y + ny * 0.005, 0.0)) @ \
+        Matrix.Rotation(math.atan2(ny, nx) - math.pi / 2, 4, "Z")
 
 
 def _cantilever(cfg, col):

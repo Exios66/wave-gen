@@ -131,7 +131,7 @@ DEFAULTS: dict = {
         "scale": 1.0,
         "depth": 0.48,                     # housing depth (m); the front stays put, the tube grows back
         "tilt": 0.0,                       # degrees the monitor head leans back on its foot
-        "keyboard": {"offset": [-0.10, -0.44], "yaw": -10.0},   # in the computer's own frame: x right, y back (m, degrees)
+        "keyboard": {"enabled": True, "offset": [-0.10, -0.44], "yaw": -10.0},   # in the computer's own frame: x right, y back (m, degrees)
         "screen_strength": 2.4,
         "scanlines": 240,
         "screensaver": "emblem",           # emblem | flower
@@ -303,6 +303,9 @@ DEFAULTS: dict = {
         },
         "far_blocks": [[-34.0, 95.0, 14.0, 12.0, 34.0], [-14.0, 110.0, 16.0, 10.0, 26.0]],  # x, y, w, d, h
         "trees": [[8.5, 32.0, 6.0], [-4.5, 46.0, 5.0], [10.0, 58.0, 5.5]],                   # x, y, height
+        # the poolrooms' CRT in one office window (bay along the face, storey from the ground): it
+        # sits on the floor beam under that window, screen out, yaw degrees off square
+        "crt_window": {"enabled": False, "bay": 5, "floor": 2, "yaw": 20.0, "scale": 1.0},
         "crown_detail": 0,             # 0 = a few faceted leaf clumps; 1-2 = more, finer, smooth-shaded
         "planter": {"size": [3.2, 3.2, 0.55], "uplight": 120.0},
         "bollards": [[4.0, 20.0], [6.5, 30.0], [3.0, 40.0], [-8.0, 22.0], [-2.0, 30.0], [1.0, 52.0]],

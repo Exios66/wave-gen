@@ -11,6 +11,8 @@ def build_scene(cfg: dict, blend_path: str | Path | None = None) -> dict:
     from . import architecture, atmosphere, camera, nature, plaza, props, render, screensaver
 
     from .. import layout
+    from ..plaza_crt import place_crt
+    cfg = place_crt(cfg)                         # the plaza's window CRT becomes the computer block
     layout.check(cfg)                            # a bad layout is refused before the open scene is reset
     emblem_images = None
     cc = cfg.get("computer", {})

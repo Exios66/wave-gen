@@ -23,8 +23,10 @@ def test_plaza_has_its_parts_and_no_poolroom(plaza):
     assert sum(n.startswith("Planter.") for n in names) == len(plaza["plaza"]["trees"])
     assert sum(n.startswith("Bollard.") and not n.endswith(".light") for n in names) == len(plaza["plaza"]["bollards"])
     assert sum(n.startswith("Rain.") for n in names) == len(plaza["plaza"]["rain"]["layers"])
-    for n in ("Water", "Computer.body", "Wall.back", "Ceiling"):
+    for n in ("Water", "Wall.back", "Ceiling", "Desk", "Keyboard.base"):
         assert n not in names, n
+    # the one piece of the poolrooms it keeps: the CRT, in an office window
+    assert ("Computer.body" in names) == plaza["plaza"]["crt_window"]["enabled"]
 
 
 def test_facade_spans_its_line_and_height(plaza):
@@ -72,7 +74,8 @@ def test_facade_frame_stands_proud_of_the_windows(plaza):
 
 
 def test_a_flat_facade_has_no_frame():
-    cfg = config.load("rain_plaza", ["plaza.facade.relief=0", "render.seconds=2", "render.fps=10"])
+    cfg = config.load("rain_plaza", ["plaza.facade.relief=0", "plaza.crt_window.enabled=false",
+                                     "render.seconds=2", "render.fps=10"])
     build_scene(cfg)
     assert "Facade.frame" not in bpy.data.objects
 
@@ -314,3 +317,49 @@ def test_mist_is_off_by_default():
     _build("render.mist.strength=0")
     assert _mist_mix() is None
     assert not bpy.context.view_layer.use_pass_mist
+
+
+def test_crt_window_puts_the_screensaver_crt_on_a_dark_window_sill():
+    cfg = _build("plaza.crt_window.enabled=true", "plaza.crt_window.bay=5", "plaza.crt_window.floor=2")
+    from wavegen.plaza_crt import place_crt, window
+    placed = place_crt(cfg)
+    rig = bpy.data.objects["Computer.rig"]
+    assert tuple(rig.location) == pytest.approx(placed["computer"]["location"])
+    assert "Computer.screen" in bpy.data.objects
+    assert not any(o.name.startswith("Keyboard") for o in bpy.data.objects)
+    assert "Desk" not in bpy.data.objects
+    # an unlit office behind it: dark glass over that one window, just proud of the face
+    pane = bpy.data.objects["Facade.crt_window"]
+    w = window(cfg["plaza"]["facade"], cfg["camera"]["location"], 5, 2)
+    lo, hi = _bounds("Facade.crt_window")
+    assert hi[2] - lo[2] == pytest.approx(w["size"][1], abs=0.02)
+    assert lo[2] == pytest.approx(w["sill"][2], abs=0.02)
+    assert not any(n.type == "EMISSION" for n in pane.active_material.node_tree.nodes)
+
+
+def test_crt_window_is_off_in_the_plaza_by_default():
+    _build("plaza.crt_window.enabled=false")
+    assert "Computer.rig" not in bpy.data.objects
+    assert "Facade.crt_window" not in bpy.data.objects
+
+
+def _out_from_glass(names, cfg):
+    """How far the named meshes reach out from the window glass (min, max), in metres."""
+    from wavegen.plaza_crt import place_crt, resolve, window
+    f = cfg["plaza"]["facade"]
+    w = window(f, cfg["camera"]["location"], *resolve(f, place_crt(cfg)["plaza"]["crt_window"]))
+    (sx, sy, _), (nx, ny) = w["sill"], w["out"]
+    dg = bpy.context.evaluated_depsgraph_get()
+    ds = [(q.x - sx) * nx + (q.y - sy) * ny
+          for o in bpy.data.objects if o.type == "MESH" and names(o.name) and not o.name.endswith("Cut")
+          for q in (o.matrix_world @ v.co for v in o.evaluated_get(dg).to_mesh().vertices)]
+    return min(ds), max(ds)
+
+
+@pytest.mark.parametrize("yaw, scale", [(30, 1.2), (0, 1.0), (-40, 1.0)])
+def test_the_window_crt_stays_in_front_of_the_glass_with_its_foot_on_the_beam(yaw, scale):
+    cfg = _build("plaza.crt_window.enabled=true", f"plaza.crt_window.yaw={yaw}", f"plaza.crt_window.scale={scale}")
+    near, _ = _out_from_glass(lambda n: n.startswith("Computer"), cfg)
+    assert near > 0.015                       # clear of the dark pane, which stands 0.5-1.5 cm proud
+    _, foot = _out_from_glass(lambda n: n == "Computer.foot", cfg)
+    assert foot <= cfg["plaza"]["facade"]["relief"]

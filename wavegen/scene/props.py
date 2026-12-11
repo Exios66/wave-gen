@@ -213,20 +213,21 @@ def build(cfg: dict, emblem_images: tuple | None = None) -> dict:
                 col, slot_mat)
         _parent(v, rig)
 
-    kb = box("Keyboard.base", (-0.235, -0.09, 0.0), (0.235, 0.09, 0.034), col, beige)
-    bevel(kb, 0.01, 3)
-    keys = _keys(col, M.plastic("KeyCaps", pal["key_cap"], 0.5, 0.02))
-    _parent(keys, kb)
-    keys.location = (0.0, 0.0, 0.030)
-    kb_rig = bpy.data.objects.new("Keyboard.rig", None)
-    col.objects.link(kb_rig)
-    _parent(kb_rig, rig)
-    kb_tilt = math.radians(4)
-    kc = cc["keyboard"]
-    kx, ky = kc["offset"]
-    kb_rig.location = (kx, ky, 0.09 * math.sin(kb_tilt) + 0.001)  # tilted up at the back; front edge rests on the desk
-    kb_rig.rotation_euler = (kb_tilt, 0, math.radians(kc["yaw"]))
-    _parent(kb, kb_rig)
+    if cc["keyboard"].get("enabled", True):   # off where there is no desk to rest it on
+        kb = box("Keyboard.base", (-0.235, -0.09, 0.0), (0.235, 0.09, 0.034), col, beige)
+        bevel(kb, 0.01, 3)
+        keys = _keys(col, M.plastic("KeyCaps", pal["key_cap"], 0.5, 0.02))
+        _parent(keys, kb)
+        keys.location = (0.0, 0.0, 0.030)
+        kb_rig = bpy.data.objects.new("Keyboard.rig", None)
+        col.objects.link(kb_rig)
+        _parent(kb_rig, rig)
+        kb_tilt = math.radians(4)
+        kc = cc["keyboard"]
+        kx, ky = kc["offset"]
+        kb_rig.location = (kx, ky, 0.09 * math.sin(kb_tilt) + 0.001)  # tilted up at the back; front edge rests on the desk
+        kb_rig.rotation_euler = (kb_tilt, 0, math.radians(kc["yaw"]))
+        _parent(kb, kb_rig)
 
     from . import screensaver
     if cc.get("screensaver", "emblem") == "flower":

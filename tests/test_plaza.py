@@ -67,6 +67,73 @@ def test_plaza_variants_keep_room_for_the_lobby_behind_an_overhang():
         assert depth > 0.5, seed
 
 
+def _crt(*sets):
+    from wavegen.plaza_crt import place_crt
+    return place_crt(config.load("rain_plaza", list(sets)))
+
+
+def test_crt_window_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["crt_window"]["enabled"] is False
+    assert _crt("plaza.crt_window.enabled=false")["computer"]["enabled"] is False
+
+
+def test_crt_window_sits_the_computer_on_a_window_sill_facing_the_plaza():
+    import math
+    cfg = _crt("plaza.crt_window.enabled=true", "plaza.crt_window.bay=5", "plaza.crt_window.floor=2",
+               "plaza.crt_window.yaw=0")
+    f, cc = cfg["plaza"]["facade"], cfg["computer"]
+    assert cc["enabled"] and cc["keyboard"]["enabled"] is False     # no keyboard hanging off a sill
+    (sx, sy), (ex, ey) = f["start"], f["end"]
+    length = math.dist(f["start"], f["end"])
+    ux, uy = (ex - sx) / length, (ey - sy) / length
+    x, y, z = cc["location"]
+    # half way along bay 5, on the floor beam that is the sill of the storey-2 window
+    assert (x - sx) * ux + (y - sy) * uy == pytest.approx(5.5 * f["bay"])
+    assert z == pytest.approx(2 * f["floor_height"] + f["floor_height"] * (1 - f["window"][1]) / 2)
+    # in front of the glass, inside the frame's recess, on the camera's side of the face
+    off = (x - sx) * -uy + (y - sy) * ux
+    cam = cfg["camera"]["location"]
+    side = (cam[0] - sx) * -uy + (cam[1] - sy) * ux
+    assert 0.2 < abs(off) < f["relief"] - 0.2 and off * side > 0
+    # the screen (the model's -Y) looks straight out of the window
+    a = math.radians(cc["rotation_z"])
+    fx, fy = math.sin(a), -math.cos(a)
+    assert fx * -uy + fy * ux == pytest.approx(math.copysign(1.0, side))
+
+
+def test_crt_window_yaw_turns_the_screen_off_square():
+    a = _crt("plaza.crt_window.enabled=true", "plaza.crt_window.yaw=0")["computer"]["rotation_z"]
+    b = _crt("plaza.crt_window.enabled=true", "plaza.crt_window.yaw=25")["computer"]["rotation_z"]
+    assert b - a == pytest.approx(25.0)
+
+
+def test_crt_window_keeps_to_a_window_the_facade_has():
+    cfg = _crt("plaza.crt_window.enabled=true", "plaza.crt_window.bay=999", "plaza.crt_window.floor=99")
+    f = cfg["plaza"]["facade"]
+    assert cfg["computer"]["location"][2] + 0.5 < f["height"]
+    assert cfg["plaza"]["crt_window"]["bay"] < math_floor_bays(f)
+
+
+def math_floor_bays(f):
+    import math
+    return int(math.dist(f["start"], f["end"]) // f["bay"])
+
+
+def test_crt_window_refuses_a_crt_too_big_for_its_sill():
+    with pytest.raises(ValueError, match="foot needs"):
+        _crt("plaza.crt_window.enabled=true", "plaza.crt_window.yaw=-45", "plaza.crt_window.scale=1.4")
+
+
+def test_crt_window_refuses_a_facade_with_no_window_over_a_beam():
+    # 4.2 m of shopfront and one 3.6 m storey up to 7 m: the first beam (7.2 m) is above the roof
+    with pytest.raises(ValueError, match="no window"):
+        _crt("plaza.crt_window.enabled=true", "plaza.facade.height=7")
+
+
+def test_crt_window_needs_a_frame_to_sit_on():
+    with pytest.raises(ValueError, match="relief"):
+        _crt("plaza.crt_window.enabled=true", "plaza.facade.relief=0")
+
 def test_a_cantilever_too_shallow_for_its_lobby_is_refused_before_the_build():
     from wavegen import layout
     # 14 m deep: 2 x 2.5 m of inset plus 13 m of overhang leaves no room for the glass
