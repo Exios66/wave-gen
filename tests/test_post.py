@@ -288,3 +288,25 @@ def test_assemble_writes_a_ten_bit_stream(tmp_path):
                     "-pix_fmt", "rgb48be", str(tmp_path / "frames" / "frame_%05d.png")], check=True)
     mp4 = post.assemble(tmp_path / "frames", tmp_path / "o.mp4", cfg)
     assert _probe(mp4, "stream=pix_fmt", "v:0") == "yuv420p10le"
+
+
+def _grain_on_flat_grey(pc, w=160, h=90, frames=2):
+    """Push flat mid-grey through the filtergraph; return the last frame as floats."""
+    raw = (np.full((frames, h, w, 3), 0.5) * 65535).astype("<u2").tobytes()
+    out = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{w}x{h}", "-i", "-",
+                          "-filter_complex", post.filtergraph(pc, w, h), "-map", "[vout]",
+                          "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"],
+                         input=raw, capture_output=True, check=True).stdout
+    return np.frombuffer(out, "<u2").reshape(-1, h, w, 3)[-1] / 65535
+
+
+@pytest.mark.parametrize("chroma_shift", [0, 2])
+def test_ten_bit_grain_matches_eight_bit_grain(chroma_shift):
+    pc = dict(config.DEFAULTS["post"], grade=False, halation=0, grain=5, vignette=0, chroma_shift=chroma_shift,
+              diffusion=0, pink_wash={})
+    eight = _grain_on_flat_grey(dict(pc, bit_depth=8))
+    ten = _grain_on_flat_grey(dict(pc, bit_depth=10))
+    # the same film grain, measured in 8-bit units, at either depth: not scrambled, not lost
+    assert eight.std() > 0.004
+    assert abs(ten.std() - eight.std()) < 0.25 * eight.std()
+    assert abs(ten.mean() - eight.mean()) < 0.01
