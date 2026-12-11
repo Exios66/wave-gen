@@ -149,10 +149,11 @@ def _remote_backend(kind: str, gpu: str):
 def _render(out_dir, cfg, frames, args, overwrite=False):
     """Render locally (the scene is already built) or, with --remote, on cloud GPUs."""
     if getattr(args, "remote", None):
-        from .remote import render_frames_remote
+        from .remote import DEFAULT_MAX_USD, render_frames_remote
         return render_frames_remote(out_dir, cfg, frames, _remote_backend(args.remote, args.gpu),
                                     shards=getattr(args, "shards", 1), overwrite=overwrite,
-                                    confirmed=getattr(args, "yes", False))
+                                    confirmed=getattr(args, "yes", False),
+                                    max_usd=getattr(args, "max_usd", DEFAULT_MAX_USD))
     from .scene import render_frames
     return render_frames(out_dir, cfg, frames, overwrite=overwrite)
 
@@ -327,11 +328,13 @@ def cmd_presets_catalog(args):
     thumbs.mkdir(parents=True, exist_ok=True)
     ents = catalog.entries()
     if not args.no_render:
+        per_still = args.max_usd / max(1, len(ents))     # --max-usd caps the whole catalog, not each still
         for e in ents:
             still = thumbs / f"{e['name']}.png"
             ns = argparse.Namespace(preset=e["name"], set=CATALOG_SETS, frame=None, out=str(still),
                                     blend=None, preview=False, seconds=None, engine=None,
-                                    remote=args.remote, gpu=args.gpu, yes=args.yes)
+                                    remote=args.remote, gpu=args.gpu, yes=args.yes,
+                                    max_usd=per_still)
             cmd_still(ns)
             graded = lookdev.grade_still(still, thumbs / f"{e['name']}_graded.png", _cfg(ns))
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(graded), "-q:v", "3",
@@ -419,9 +422,14 @@ def main(argv: list[str] | None = None):
         p.add_argument("--engine", type=str.lower, choices=["cycles", "eevee"])
 
     def remote_flags(p, shards=False):
+        from .remote import DEFAULT_MAX_USD
         p.add_argument("--remote", choices=["modal"], help="render on cloud GPUs (needs a Modal token: `modal setup` or MODAL_TOKEN_ID/_SECRET)")
         p.add_argument("--gpu", default="L4", help="cloud GPU type for --remote (default: L4)")
         p.add_argument("--yes", action="store_true", help="run a --remote job estimated over 5 GPU-minutes")
+        p.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD, metavar="USD",
+                       help=f"--remote: never spend more than this, worst case (GPU, CPU and memory; "
+                            f"default: ${DEFAULT_MAX_USD:.2f}). The job won't start if it could cost more, "
+                            "and stops when its spend reaches it")
         if shards:
             p.add_argument("--shards", type=int, default=1, help="--remote: GPUs rendering at once (default: 1)")
 

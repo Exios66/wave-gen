@@ -187,6 +187,15 @@ python -m wavegen make  --remote modal --shards 8 --yes --preset poolrooms -o ou
   only for the frames still missing. Frames come back a batch (8) at a time, so stopping a job
   mid-batch discards that batch's work.
 - A job estimated over 5 GPU-minutes prints its estimate and stops unless you pass `--yes`.
+- `--max-usd` caps what a job can spend (default $1.00). Before starting, the job works out its
+  worst case: render time plus, per container, a cold start and the idle minute before it shuts
+  down, at the GPU's list price plus the container's CPU and memory limits. If that is over the cap
+  it doesn't start. While it runs, a meter charges every container for all the time since the job
+  began. When that bound reaches the cap, the job cancels the unfinished batches and keeps the
+  frames that landed; re-run with a higher cap to finish. `presets catalog` splits the cap across
+  its stills. The prices are in `wavegen/remote/__init__.py` (Modal's list prices, read
+  2026-12-11); update them if Modal's change. An L4 container costs at most about $1.06 an hour,
+  a T4 about $0.86.
 - GPU and CPU renders differ very slightly, so compare scores only within one device.
 
 ## Tests

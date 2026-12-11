@@ -355,3 +355,149 @@ def test_a_batch_without_a_source_fingerprint_is_refused(sent):
         method(object(), {}, [1], expect_source=sent)
     with pytest.raises(remote.SourceMismatch, match="no source fingerprint"):
         method(object(), {}, [1])                      # an older client's call shape
+
+
+# --- the spending cap: a worst-case price before the job, a meter during it (fakes only) ---
+
+class PricedBackend(FakeBackend):
+    """A fake GPU that costs ``usd_per_s`` per container-second and lets a test advance the clock."""
+
+    def __init__(self, usd_per_s, seconds_per_batch=0.0, clock=None):
+        super().__init__()
+        self.usd_per_s, self.seconds_per_batch, self.clock = usd_per_s, seconds_per_batch, clock
+        self.metered = False
+
+    def __call__(self, cfg, batches, parallel, meter=None):
+        self.parallel = parallel
+        for b in batches:
+            if meter is not None:
+                self.metered = True
+                self.clock.t += self.seconds_per_batch
+                meter.check()
+            self.calls.append(list(b))
+            yield {f: PNG for f in b}
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_a_container_second_costs_the_gpu_plus_the_cpu_and_memory_limits():
+    cpu, mem = remote.CONTAINER_CPU[1], remote.CONTAINER_MEM_MIB[1] / 1024
+    side = cpu * remote.CPU_USD_PER_CORE_S + mem * remote.MEM_USD_PER_GIB_S
+    assert remote.usd_per_container_second("L4") == pytest.approx(remote.GPU_USD_PER_S["L4"] + side)
+    assert remote.usd_per_container_second("l4:2") == pytest.approx(2 * remote.GPU_USD_PER_S["L4"] + side)
+
+
+def test_a_gpu_with_no_known_price_is_refused():
+    with pytest.raises(SystemExit, match="no price"):
+        remote.usd_per_container_second("X9000")
+
+
+def test_the_worst_case_adds_a_cold_start_and_an_idle_tail_per_container():
+    rate = 0.001
+    assert remote.worst_case_usd(600, rate, slots=3) == pytest.approx(
+        (600 + 3 * (remote.COLD_START_S + remote.SCALEDOWN_S)) * rate)
+
+
+def test_a_job_priced_over_the_cap_stops_before_any_gpu_call(tmp_path):
+    gpu = PricedBackend(usd_per_s=1.0)
+    with pytest.raises(SystemExit, match="--max-usd"):
+        remote.render_frames_remote(tmp_path, _short(), None, gpu, confirmed=True, max_usd=0.5)
+    assert gpu.calls == [] and not tmp_path.joinpath("manifest.json").exists()
+
+
+def test_a_job_under_the_cap_runs_with_the_meter_attached(tmp_path):
+    clock = Clock()
+    gpu = PricedBackend(usd_per_s=1e-6, clock=clock)
+    remote.render_frames_remote(tmp_path, _short(), None, gpu, confirmed=True, max_usd=1.0, clock=clock)
+    assert gpu.metered and gpu.calls == [[1, 2, 3]]
+
+
+def test_the_meter_charges_every_container_slot_for_wall_time_plus_the_idle_tail():
+    clock = Clock()
+    meter = remote.SpendMeter(cap_usd=10.0, usd_per_s=0.01, slots=2, clock=clock)
+    clock.t = 100
+    assert meter.bound() == pytest.approx((100 * 2 + 2 * remote.SCALEDOWN_S) * 0.01)
+    meter.check()                                        # $3.20 of $10: keeps going
+    clock.t = 500                                        # $11.20
+    with pytest.raises(remote.SpendCapReached, match=r"\$10"):
+        meter.check()
+
+
+def test_reaching_the_cap_stops_the_job_and_keeps_the_frames_that_landed(tmp_path):
+    clock = Clock()
+    gpu = PricedBackend(usd_per_s=0.01, seconds_per_batch=200, clock=clock)
+    cfg = _short()
+    # projected worst case fits a $3 cap, but every batch takes far longer than the estimate
+    with pytest.raises(SystemExit, match="1 frame.*kept.*--max-usd"):
+        remote.render_frames_remote(tmp_path, cfg, None, gpu, batch=1, shards=1, confirmed=True, max_usd=3.0,
+                                    clock=clock)
+    assert gpu.calls == [[1]]
+    assert sorted(p.name for p in tmp_path.glob("frame_*")) == ["frame_00001.png"]
+
+
+def test_hitting_the_cap_cancels_every_unfinished_modal_batch(monkeypatch):
+    modal_app, cancelled, spawned = _fake_modal(monkeypatch, lambda b: b[0] == 1)
+    clock = Clock()
+    meter = remote.SpendMeter(cap_usd=5.0, usd_per_s=0.01, slots=2, clock=clock)
+    gen = modal_app.backend("L4")({}, [[1, 2], [3, 4], [5]], 2, meter=meter)
+    assert next(gen) == {1: PNG, 2: PNG}
+    clock.t = 1000                                       # far past $5
+    with pytest.raises(remote.SpendCapReached):
+        next(gen)
+    assert sorted(cancelled) == [(3, True), (5, True)]
+
+
+def test_the_modal_backend_carries_its_container_price(monkeypatch):
+    modal_app, _, _ = _fake_modal(monkeypatch, lambda b: True)
+    assert modal_app.backend("T4").usd_per_s == pytest.approx(remote.usd_per_container_second("T4"))
+
+
+def test_the_modal_container_is_limited_to_the_cpu_and_memory_the_price_assumes():
+    pytest.importorskip("modal")
+    from wavegen.remote import modal_app
+    assert modal_app.CONTAINER_LIMITS == {"cpu": remote.CONTAINER_CPU, "memory": remote.CONTAINER_MEM_MIB}
+
+
+def test_max_usd_reaches_the_remote_render(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODAL_TOKEN_ID", "ak-x")
+    monkeypatch.setenv("MODAL_TOKEN_SECRET", "as-x")
+    gpu = PricedBackend(usd_per_s=1.0)
+    monkeypatch.setattr(cli, "_remote_backend", lambda kind, g: gpu)
+    with pytest.raises(SystemExit, match="--max-usd"):
+        cli.main(["make", "--remote", "modal", "--yes", "--max-usd", "0.25", "--preset", "poolrooms",
+                  "--seconds", "0.1", "-o", str(tmp_path / "run")])
+    assert gpu.calls == []
+
+
+def test_the_catalog_shares_one_cap_across_all_its_stills(tmp_path, monkeypatch):
+    from wavegen import catalog
+
+    caps = []
+
+    class Stop(Exception):
+        pass
+
+    def still(ns):
+        caps.append(ns.max_usd)
+        raise Stop
+    monkeypatch.setattr(cli, "cmd_still", still)
+    with pytest.raises(Stop):
+        cli.main(["presets", "catalog", "--remote", "modal", "--max-usd", "1.30", "--out", str(tmp_path)])
+    assert caps == [pytest.approx(1.30 / len(catalog.entries()))]
+
+
+def test_a_zero_cap_refuses_the_job_rather_than_falling_back_to_the_default(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODAL_TOKEN_ID", "ak-x")
+    monkeypatch.setenv("MODAL_TOKEN_SECRET", "as-x")
+    gpu = PricedBackend(usd_per_s=1e-9)                 # costs next to nothing: only a $0 cap refuses it
+    monkeypatch.setattr(cli, "_remote_backend", lambda kind, g: gpu)
+    with pytest.raises(SystemExit, match=r"over the \$0\.00 cap"):
+        cli.main(["make", "--remote", "modal", "--yes", "--max-usd", "0", "--preset", "poolrooms",
+                  "--seconds", "0.1", "-o", str(tmp_path / "run")])
+    assert gpu.calls == []

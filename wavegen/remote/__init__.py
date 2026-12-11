@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import time
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -22,6 +23,64 @@ Backend = Callable[[dict, list[list[int]], int], Iterable[dict[int, bytes]]]
 
 TOKEN_VARS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 BUDGET_MINUTES = 5.0                 # a job estimated above this needs --yes
+DEFAULT_MAX_USD = 1.00               # --max-usd: no remote job may spend more than this, worst case
+
+# Modal list prices in USD per second (modal.com/pricing, read 2026-12-11). Update them when Modal's
+# prices change: the spending cap is only as good as these numbers.
+GPU_USD_PER_S = {
+    "T4": 0.000150, "L4": 0.000206, "A10": 0.000275, "A10G": 0.000275, "L40S": 0.000553,
+    "A100": 0.000608, "A100-40GB": 0.000608, "A100-80GB": 0.000747,
+    "H100": 0.001192, "H200": 0.001386, "B200": 0.002081,
+}
+CPU_USD_PER_CORE_S = 0.0000131      # per physical core
+MEM_USD_PER_GIB_S = 0.00000222
+# Modal bills CPU and memory on top of the GPU, at the higher of request and use. The render
+# container is capped at these (request, limit) pairs, so the limits bound what a second can cost.
+CONTAINER_CPU = (2.0, 4.0)           # cores; a plaza render peaks at 2.4 GiB, so memory is generous
+CONTAINER_MEM_MIB = (4096, 16384)
+COLD_START_S = 90                    # image, bpy and first scene build, before a container renders
+SCALEDOWN_S = 60                     # a container idles this long after its last batch, still billed
+
+
+def usd_per_container_second(gpu: str) -> float:
+    """The most one render container on ``gpu`` (Modal's NAME or NAME:COUNT) can cost per second."""
+    name, _, count = (gpu or "").partition(":")
+    price = GPU_USD_PER_S.get(name.strip().upper())
+    if price is None:
+        raise SystemExit(f"no price for GPU {gpu!r}, so its spending can't be capped; "
+                         f"use one of {', '.join(GPU_USD_PER_S)}")
+    n = int(count) if count.isdigit() and int(count) > 0 else 1
+    return (n * price + CONTAINER_CPU[1] * CPU_USD_PER_CORE_S
+            + CONTAINER_MEM_MIB[1] / 1024 * MEM_USD_PER_GIB_S)
+
+
+def worst_case_usd(work_seconds: float, usd_per_s: float, slots: int) -> float:
+    """What a job can cost at most: its render time plus, for every container, a cold start and
+    the idle tail before it scales down."""
+    return (work_seconds + slots * (COLD_START_S + SCALEDOWN_S)) * usd_per_s
+
+
+class SpendCapReached(SystemExit):
+    """Raised mid-job when the worst-case spend reaches the cap; the backend then cancels the rest."""
+
+
+class SpendMeter:
+    """A running upper bound on what a job has spent: every container slot is charged for all the
+    wall time since the job started (busy, cold-starting or idle), plus the idle tail it may still
+    bill after the job stops. Real spend can only be lower."""
+
+    def __init__(self, cap_usd: float, usd_per_s: float, slots: int, clock=time.monotonic):
+        self.cap, self.rate, self.slots, self.clock = cap_usd, usd_per_s, max(1, slots), clock
+        self.t0 = clock()
+
+    def bound(self) -> float:
+        return ((self.clock() - self.t0) * self.slots + self.slots * SCALEDOWN_S) * self.rate
+
+    def check(self) -> None:
+        spent = self.bound()
+        if spent >= self.cap:
+            raise SpendCapReached(f"stopped at the ${self.cap:.2f} spending cap (worst case so far "
+                                  f"${spent:.2f})")
 _EXT = {"PNG": "png", "JPEG": "jpg", "OPEN_EXR": "exr"}
 
 
@@ -155,12 +214,17 @@ def estimate_gpu_minutes(n_frames: int, cfg: dict, seconds_per_pixel_sample: flo
 
 def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: Backend, shards: int = 1,
                          batch: int = 8, overwrite: bool = False, budget_minutes: float = BUDGET_MINUTES,
-                         confirmed: bool = False) -> list[Path]:
+                         confirmed: bool = False, max_usd: float = DEFAULT_MAX_USD,
+                         clock=time.monotonic) -> list[Path]:
     """Render ``frames`` (None = the whole loop) through ``backend`` into ``out_dir``, on up to
     ``shards`` GPUs at once, ``batch`` frames per call.
 
     Frames already in the folder are kept, so a resumed job bills only what is missing. A job
     estimated above ``budget_minutes`` of GPU time stops unless ``confirmed``.
+
+    A backend with a ``usd_per_s`` price is held to ``max_usd``: a job whose worst case is over it
+    never starts, and a :class:`SpendMeter` stops a running one when its worst-case spend reaches
+    it (the frames that landed are kept).
     """
     out_dir = Path(out_dir).resolve()
     if frames is None:
@@ -176,6 +240,15 @@ def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: 
     if minutes > budget_minutes and not confirmed:
         raise SystemExit(f"this job is about {minutes:.1f} GPU-minutes ({len(todo)} frames), over the "
                          f"{budget_minutes:g}-minute budget; pass --yes to run it")
+    jobs = batches(todo, batch)
+    slots = max(1, min(max(1, shards), len(jobs)))
+    rate = getattr(backend, "usd_per_s", None)
+    if todo and rate is not None:
+        worst = worst_case_usd(minutes * 60, rate, slots)
+        print(f"[wavegen] remote: at most ${worst:.2f} on {slots} container(s) (cap ${max_usd:.2f})", flush=True)
+        if worst > max_usd:
+            raise SystemExit(f"this job could cost up to ${worst:.2f}, over the ${max_usd:.2f} cap; "
+                             f"pass --max-usd {worst:.2f} or more to allow it")
     sent = pack_local_files(cfg)                         # a missing local file stops here
     preflight = getattr(backend, "preflight", None)      # e.g. is the deployed app current?
     if todo and preflight:
@@ -184,18 +257,30 @@ def render_frames_remote(out_dir, cfg: dict, frames: list[int] | None, backend: 
     if not todo:
         return [path[f] for f in frames]
     want = set(todo)
-    for images in backend(sent, batches(todo, batch), max(1, shards)):
-        for f, data in images.items():
-            if f not in want:
-                raise RuntimeError(f"the remote render returned frame {f}, which was not asked for")
-            want.discard(f)
-            part = part_path(path[f])
-            try:
-                part.write_bytes(data)
-                part.replace(path[f])
-            finally:
-                part.unlink(missing_ok=True)
-            print(f"[wavegen] frame {f} -> {path[f].name}", flush=True)
+    metered = {} if rate is None else {"meter": SpendMeter(max_usd, rate, slots, clock)}
+    run = backend(sent, jobs, max(1, shards), **metered)
+    try:
+        for images in run:
+            _land(images, want, path)
+    except SpendCapReached as e:
+        kept = len(todo) - len(want)
+        raise SpendCapReached(f"{e}; {kept} frame(s) landed and are kept. Re-run with a higher "
+                              f"--max-usd to render the other {len(want)}") from None
     if want:
         raise RuntimeError(f"the remote render returned no image for frame {', '.join(map(str, sorted(want)))}")
     return [path[f] for f in frames]
+
+
+def _land(images: dict[int, bytes], want: set[int], path: dict[int, Path]) -> None:
+    """Write one batch's images into the frames folder (part file, then rename)."""
+    for f, data in images.items():
+        if f not in want:
+            raise RuntimeError(f"the remote render returned frame {f}, which was not asked for")
+        want.discard(f)
+        part = part_path(path[f])
+        try:
+            part.write_bytes(data)
+            part.replace(path[f])
+        finally:
+            part.unlink(missing_ok=True)
+        print(f"[wavegen] frame {f} -> {path[f].name}", flush=True)

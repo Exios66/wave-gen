@@ -26,13 +26,16 @@ from typing import Iterable
 
 import modal
 
-from . import APP_NAME, DEPLOYING, Backend, check_deployed, check_gpu, source_hash
+from . import (APP_NAME, CONTAINER_CPU, CONTAINER_MEM_MIB, DEPLOYING, SCALEDOWN_S, Backend, check_deployed,
+               check_gpu, source_hash, usd_per_container_second)
 
 DEFAULT_GPU = "L4"
 META_VOLUME = f"{APP_NAME}-meta"     # holds HASH_FILE, written by deploy()
 HASH_FILE = "/source_hash"
-SCALEDOWN_S = 60
 POLL_S = 3.0
+# Modal bills CPU and memory at the higher of request and use: these limits are what the
+# spending cap's price per container-second assumes.
+CONTAINER_LIMITS = {"cpu": CONTAINER_CPU, "memory": CONTAINER_MEM_MIB}
 
 image = (
     modal.Image.debian_slim(python_version="3.13")
@@ -44,7 +47,7 @@ image = (
 app = modal.App(APP_NAME, image=image)
 
 
-@app.cls(gpu=DEFAULT_GPU, timeout=3600, scaledown_window=SCALEDOWN_S, min_containers=0)
+@app.cls(gpu=DEFAULT_GPU, timeout=3600, scaledown_window=SCALEDOWN_S, min_containers=0, **CONTAINER_LIMITS)
 class Renderer:
     @modal.method()
     def render(self, cfg: dict, frames: list[int], expect_source: str | None = None) -> dict[int, bytes]:
@@ -111,9 +114,11 @@ def deployed_hash() -> str | None:
 def backend(gpu: str = DEFAULT_GPU) -> Backend:
     """A :data:`wavegen.remote.Backend` that sends each batch to the deployed app, on up to
     ``parallel`` containers. Whatever ends the job early (Ctrl-C, SIGTERM, an error) cancels every
-    batch not yet finished and stops its containers, so nothing keeps billing after the CLI exits."""
+    batch not yet finished and stops its containers, so nothing keeps billing after the CLI exits.
+    A ``meter`` (:class:`wavegen.remote.SpendMeter`) is checked at every poll; reaching its cap
+    ends the job the same way."""
 
-    def call(cfg: dict, batches: list[list[int]], parallel: int) -> Iterable[dict[int, bytes]]:
+    def call(cfg: dict, batches: list[list[int]], parallel: int, meter=None) -> Iterable[dict[int, bytes]]:
         local = source_hash()                  # every batch checks it against the code it runs on
         try:
             cls = modal.Cls.from_name(APP_NAME, "Renderer")
@@ -130,6 +135,8 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
             for b in batches:
                 pending.append(renderer.render.spawn(cfg, b, expect_source=local))
             while pending:
+                if meter is not None:
+                    meter.check()
                 progressed = False
                 for fc in list(pending[:window]):
                     try:
@@ -156,6 +163,7 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
         check_deployed(deployed_hash())
 
     call.preflight = preflight
+    call.usd_per_s = usd_per_container_second(gpu)   # unknown GPU: refused here, before any call
     return call
 
 
