@@ -132,9 +132,9 @@
     },
     "facade": {
       "color": [
-        0.34,
-        0.4,
-        0.43
+        0.46,
+        0.52,
+        0.55
       ],
       "window_strength": 3.0,
       "window_light": [
@@ -147,8 +147,13 @@
         0.36,
         0.09
       ],
-      "lobby_strength": 0.9,
-      "streaks": 0.6
+      "lobby_strength": 1.2,
+      "streaks": 0.6,
+      "lit": 0.5,
+      "window": [
+        0.7,
+        0.6
+      ]
     },
     "cantilever": {
       "min": [
@@ -161,7 +166,8 @@
         26.0,
         18.0
       ],
-      "lobby_inset": 2.0
+      "lobby_inset": 2.0,
+      "shade": 0.44
     },
     "trees": [
       [

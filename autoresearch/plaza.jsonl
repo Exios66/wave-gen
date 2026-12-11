@@ -27,3 +27,40 @@
 {"type": "iteration", "target": "plaza", "iter": 24, "status": "discard", "score": 0.639, "desc": "ripple_depth 0.2"}
 {"type": "iteration", "target": "plaza", "iter": 25, "status": "discard", "score": 0.6389, "desc": "ripple_depth 0.13"}
 {"type": "iteration", "target": "plaza", "iter": 26, "status": "keep", "score": 0.6427, "desc": "ripple_depth 0.08: water ripples alone, joints at 1 cm (+0.0027)"}
+{"type": "rebaseline", "target": "plaza", "score": 0.6427, "desc": "layout round start (after #51/#52 merged)"}
+{"type": "iteration", "target": "plaza", "iter": 28, "status": "discard", "score": 0.63, "desc": "camera.target z 3.6"}
+{"type": "iteration", "target": "plaza", "iter": 29, "status": "discard", "score": 0.644, "desc": "camera.target z 1.8 (+0.0013, below min delta)"}
+{"type": "iteration", "target": "plaza", "iter": 30, "status": "discard", "score": 0.6305, "desc": "camera.lens 20"}
+{"type": "iteration", "target": "plaza", "iter": 31, "status": "discard", "score": 0.6368, "desc": "camera.lens 28"}
+{"type": "iteration", "target": "plaza", "iter": 32, "status": "discard", "score": 0.6065, "desc": "camera.target x -2"}
+{"type": "iteration", "target": "plaza", "iter": 33, "status": "discard", "score": 0.6356, "desc": "camera.target x +2"}
+{"type": "iteration", "target": "plaza", "iter": 34, "status": "discard", "score": 0.6442, "desc": "camera.location z 1.2 (+0.0015)"}
+{"type": "iteration", "target": "plaza", "iter": 35, "status": "discard", "score": 0.635, "desc": "cantilever min y 8 (closer)"}
+{"type": "iteration", "target": "plaza", "iter": 36, "status": "discard", "score": 0.6413, "desc": "cantilever min z 3.6 (lower soffit)"}
+{"type": "iteration", "target": "plaza", "iter": 37, "status": "discard", "score": 0.6299, "desc": "cantilever max x -1 (wider)"}
+{"type": "iteration", "target": "plaza", "iter": 38, "status": "discard", "score": 0.6334, "desc": "cantilever closer, lower and wider"}
+{"type": "iteration", "target": "plaza", "iter": 39, "status": "discard", "score": 0.6466, "desc": "facade.lit 0.7"}
+{"type": "iteration", "target": "plaza", "iter": 40, "status": "discard", "score": 0.6453, "desc": "facade.window_strength 5"}
+{"type": "iteration", "target": "plaza", "iter": 41, "status": "keep", "score": 0.6604, "desc": "facade.lit 0.5 + window [0.7,0.6]: more and bigger lit windows, as on the reference facade (+0.018: layout +0.065, detail +0.045)"}
+{"type": "iteration", "target": "plaza", "iter": 42, "status": "discard", "score": 0.692, "desc": "NEW cantilever.shade 0.7"}
+{"type": "iteration", "target": "plaza", "iter": 43, "status": "discard", "score": 0.6968, "desc": "cantilever.shade 0.5"}
+{"type": "iteration", "target": "plaza", "iter": 44, "status": "discard", "score": 0.6712, "desc": "cantilever.shade 0.35"}
+{"type": "iteration", "target": "plaza", "iter": 45, "status": "discard", "score": 0.6892, "desc": "cantilever.shade 0.45"}
+{"type": "iteration", "target": "plaza", "iter": 46, "status": "keep", "score": 0.6973, "desc": "NEW cantilever.shade 0.6: the overhanging block's concrete in shadow, darker than the lit facade, as on the reference (+0.037: layout +0.13, histogram +0.06)"}
+{"type": "iteration", "target": "plaza", "iter": 47, "status": "discard", "score": 0.6917, "desc": "ground.color darker [0.3,0.34,0.37]"}
+{"type": "iteration", "target": "plaza", "iter": 48, "status": "discard", "score": 0.6954, "desc": "ground.puddles 0.65"}
+{"type": "iteration", "target": "plaza", "iter": 49, "status": "discard", "score": 0.6987, "desc": "facade.color [0.4,0.46,0.49] alone (+0.0014)"}
+{"type": "iteration", "target": "plaza", "iter": 50, "status": "discard", "score": 0.6769, "desc": "lights.world_strength 1.3"}
+{"type": "iteration", "target": "plaza", "iter": 51, "status": "discard", "score": 0.7112, "desc": "facade [0.4,0.46,0.49] + shade 0.5"}
+{"type": "iteration", "target": "plaza", "iter": 52, "status": "discard", "score": 0.7144, "desc": "facade [0.44,0.5,0.52] + shade 0.5"}
+{"type": "iteration", "target": "plaza", "iter": 53, "status": "keep", "score": 0.7184, "desc": "facade.color [0.46,0.52,0.55] + cantilever.shade 0.44: lighter blue-grey precast facade, the block kept in shadow (+0.021: histogram +0.03, palette +0.01, brightness +0.05)"}
+{"type": "iteration", "target": "plaza", "iter": 54, "status": "discard", "score": 0.7195, "desc": "facade [0.52,0.58,0.61] + shade 0.39 (+0.0011, below min delta)"}
+{"type": "iteration", "target": "plaza", "iter": 55, "status": "discard", "score": 0.7178, "desc": "camera.target z 2.2"}
+{"type": "iteration", "target": "plaza", "iter": 56, "status": "discard", "score": 0.7176, "desc": "camera.lens 26"}
+{"type": "iteration", "target": "plaza", "iter": 57, "status": "discard", "score": 0.7195, "desc": "camera.location x -1 (+0.0011)"}
+{"type": "iteration", "target": "plaza", "iter": 58, "status": "discard", "score": 0.7128, "desc": "camera.location x +1"}
+{"type": "iteration", "target": "plaza", "iter": 59, "status": "discard", "score": 0.6846, "desc": "facade.lobby_strength 0.7"}
+{"type": "iteration", "target": "plaza", "iter": 60, "status": "discard", "score": 0.716, "desc": "facade.lobby_light [1.0,0.48,0.2]"}
+{"type": "iteration", "target": "plaza", "iter": 61, "status": "discard", "score": 0.7177, "desc": "cantilever.lamp_power 800"}
+{"type": "iteration", "target": "plaza", "iter": 62, "status": "keep", "score": 0.7252, "desc": "facade.lobby_strength 0.9 -> 1.2: brighter lobby and facade glazing, as in the reference (+0.0068)"}
+{"type": "iteration", "target": "plaza", "iter": 63, "status": "discard", "score": 0.7058, "desc": "facade.lobby_strength 1.5"}
