@@ -203,9 +203,12 @@ def _rain(cfg, col):
     fwd.z = 0
     fwd.normalize()
     half = math.atan(18.0 / cc["lens"])           # 36 mm sensor width
+    rx, ry = cfg["render"]["resolution"]
+    aspect = rx / ry                              # the 36 mm spans the longer side of the frame
     for i, d in enumerate(r["layers"]):
-        w = 2.4 * d * math.tan(half)
-        h = w * 9 / 16 * 1.4
+        span = 2.4 * d * math.tan(half)
+        w = span * min(1.0, aspect)
+        h = span * min(1.0, 1.0 / aspect) * 1.4    # extra height for the camera's pitch
         bm = bmesh.new()
         bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
         uv = bm.loops.layers.uv.new("UVMap")

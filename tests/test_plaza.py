@@ -40,3 +40,19 @@ def test_plaza_variants_change_the_plaza_not_just_the_poolroom():
 def test_plaza_variants_at_zero_strength_keep_the_plaza():
     base = config.load("rain_plaza")
     assert config.mutate(base, 7, 0.0)["plaza"] == base["plaza"]
+
+
+@pytest.mark.parametrize("key", ["plaza.rain.cycles", "plaza.ground.ripple_cycles"])
+def test_plaza_loop_cycles_must_be_whole(key):
+    with pytest.raises(ValueError, match="whole number"):
+        config.load("rain_plaza", [f"{key}=30.5"])
+    config.load("rain_plaza", [f"{key}=30.0"])          # a whole float is fine
+
+
+def test_plaza_variants_keep_room_for_the_lobby():
+    tight = config.load("rain_plaza", ["plaza.cantilever.max=[-3.0,16.2,18.0]"])   # 4.2 deep, inset 2
+    for seed in range(60):
+        c = config.mutate(tight, seed, 1.0)["plaza"]["cantilever"]
+        i = c["lobby_inset"]
+        assert c["max"][0] - c["min"][0] - i > 0.5, seed
+        assert c["max"][1] - c["min"][1] - 2 * i > 0.5, seed

@@ -118,3 +118,22 @@ def test_rain_ripples_travel_round_a_circle_not_back_and_forth(plaza):
     other = [e for p, e in exprs.items() if "rain_ripples_orbit" in p]
     assert w and "cos(" in w[0]
     assert other and "sin(" in other[0]   # the second axis of the circle
+
+
+def _build(*sets):
+    cfg = config.load("rain_plaza", ["render.seconds=4", "render.fps=15", *sets])
+    build_scene(cfg)
+    return cfg
+
+
+@pytest.mark.parametrize("res", [[640, 360], [512, 512], [360, 640]])
+def test_rain_cards_reach_below_the_frame_at_any_aspect(res):
+    from bpy_extras.object_utils import world_to_camera_view
+    _build(f"render.resolution={res}", "camera.drift.amplitude=[0,0,0]", "camera.drift.target_amplitude=[0,0,0]")
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    for o in (o for o in bpy.data.objects if o.name.startswith("Rain.")):
+        ys = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).y for v in o.data.vertices]
+        xs = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).x for v in o.data.vertices]
+        assert min(ys) < 0 and max(ys) > 1, (o.name, res)
+        assert min(xs) < 0 and max(xs) > 1, (o.name, res)

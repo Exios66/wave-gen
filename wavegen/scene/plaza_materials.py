@@ -250,8 +250,6 @@ def rain(name: str, r: dict, n_frames: int):
     nt.links.new(tr.outputs[0], mix.inputs[1])
     nt.links.new(em.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs["Surface"])
-    try:
+    if hasattr(mat, "surface_render_method"):        # EEVEE Next; older Blender has no such setting
         mat.surface_render_method = "BLENDED"
-    except Exception:
-        pass
     return mat
