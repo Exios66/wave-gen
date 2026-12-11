@@ -136,9 +136,21 @@ def test_ripple_depth_defaults_to_the_original_centimetre():
     assert config.DEFAULTS["plaza"]["ground"]["ripple_depth"] == 0.01
 
 
-
 def test_facade_weather_streaks_only_when_asked():
     _build("plaza.facade.streaks=0.4")
     assert "weather_streaks" in bpy.data.materials["Facade"].node_tree.nodes
     _build("plaza.facade.streaks=0.0")
     assert "weather_streaks" not in bpy.data.materials["Facade"].node_tree.nodes
+
+
+@pytest.mark.parametrize("res", [[640, 360], [512, 512], [360, 640]])
+def test_rain_cards_reach_below_the_frame_at_any_aspect(res):
+    from bpy_extras.object_utils import world_to_camera_view
+    _build(f"render.resolution={res}", "camera.drift.amplitude=[0,0,0]", "camera.drift.target_amplitude=[0,0,0]")
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    for o in (o for o in bpy.data.objects if o.name.startswith("Rain.")):
+        ys = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).y for v in o.data.vertices]
+        xs = [world_to_camera_view(sc, sc.camera, o.matrix_world @ v.co).x for v in o.data.vertices]
+        assert min(ys) < 0 and max(ys) > 1, (o.name, res)
+        assert min(xs) < 0 and max(xs) > 1, (o.name, res)

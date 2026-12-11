@@ -332,6 +332,8 @@ def deep_merge(base: dict, over: dict) -> dict:
 
 LIBRARY_KEYS = ("extends", "description", "tags")
 KINDS = ("poolroom", "plaza")
+# counts of repeats per loop that a shader multiplies straight into its pattern: a fraction leaves a seam
+WHOLE_CYCLES = ("plaza.ground.ripple_cycles", "plaza.rain.cycles")
 
 
 def library_dirs() -> list[Path]:
@@ -484,6 +486,12 @@ def load(preset: str | None = None, overrides: list[str] | None = None) -> dict:
     bad = wrong_types(cfg, DEFAULTS)
     if bad:
         raise ValueError(f"these settings need a number (a section, an object): {', '.join(bad)}")
+    for key in WHOLE_CYCLES:
+        v = cfg
+        for part in key.split("."):
+            v = v[part]
+        if float(v) != int(v):
+            raise ValueError(f"{key}={v} must be a whole number: the loop has to end where it began")
     return cfg
 
 
@@ -597,11 +605,13 @@ def _mutate_plaza(c: dict, rng: random.Random, s: float) -> None:
     fac["lobby_light"] = _jitter(rng, fac["lobby_light"], 0.05 * s)
     cant = pz["cantilever"]
     lo, hi = list(cant["min"]), list(cant["max"])
+    inset = cant["lobby_inset"]
     for i in (0, 1):                            # slide and stretch the footprint in plan
         size = hi[i] - lo[i]
+        least = max(2.0, inset * (i + 1) + 1.0)   # the lobby is inset on one side in x, both in y
         shift = rng.uniform(-0.15, 0.15) * size * s
         grow = size * rng.uniform(-0.15, 0.2) * s
-        lo[i], hi[i] = round(lo[i] + shift, 2), round(lo[i] + shift + max(2.0, size + grow), 2)
+        lo[i], hi[i] = round(lo[i] + shift, 2), round(lo[i] + shift + max(least, size + grow), 2)
     hi[2] = round(max(lo[2] + 4.0, hi[2] * (1 + rng.uniform(-0.15, 0.15) * s)), 2)
     cant["min"], cant["max"] = lo, hi
     pz["trees"] = [[round(x + rng.uniform(-2.5, 2.5) * s, 2), round(y + rng.uniform(-4, 4) * s, 2),
