@@ -127,7 +127,7 @@
       "puddles": 0.5,
       "roughness": 0.08,
       "puddle_scale": 1.0,
-      "ripple_depth": 0.05,
+      "ripple_depth": 0.08,
       "ripple_scale": 8.0
     },
     "facade": {

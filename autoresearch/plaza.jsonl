@@ -21,3 +21,9 @@
 {"type": "iteration", "target": "plaza", "iter": 18, "status": "discard", "score": 0.6366, "desc": "ripple_scale 15"}
 {"type": "iteration", "target": "plaza", "iter": 19, "status": "discard", "score": 0.6373, "desc": "ripple_strength 0.3"}
 {"type": "iteration", "target": "plaza", "iter": 20, "status": "keep", "score": 0.6414, "desc": "NEW facade.streaks 0.6: rain staining down the precast concrete, as in the reference (+0.0003, kept for the look)", "components": {"palette": 0.7894, "histogram": 0.4609, "layout": 0.4846, "detail": 0.4786, "brightness": 0.8767, "contrast": 0.9545}}
+{"type": "rebaseline", "target": "plaza", "score": 0.64, "desc": "Cursor review: ripple_depth no longer deepens slab joints and puddle rims (kept at 1 cm); streaks follow end faces. Most of the earlier ripple_depth gain was deeper joints"}
+{"type": "iteration", "target": "plaza", "iter": 22, "status": "discard", "score": 0.6399, "desc": "ripple_depth 0.01, scale 35 (ripples back to the old depth)"}
+{"type": "iteration", "target": "plaza", "iter": 23, "status": "discard", "score": 0.642, "desc": "ripple_depth 0.1"}
+{"type": "iteration", "target": "plaza", "iter": 24, "status": "discard", "score": 0.639, "desc": "ripple_depth 0.2"}
+{"type": "iteration", "target": "plaza", "iter": 25, "status": "discard", "score": 0.6389, "desc": "ripple_depth 0.13"}
+{"type": "iteration", "target": "plaza", "iter": 26, "status": "keep", "score": 0.6427, "desc": "ripple_depth 0.08: water ripples alone, joints at 1 cm (+0.0027)"}

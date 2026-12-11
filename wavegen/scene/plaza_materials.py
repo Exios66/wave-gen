@@ -83,8 +83,8 @@ def wet_paving(name: str, g: dict, n_frames: int):
     drive(nt, 'nodes["rain_ripples"].inputs["W"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "cos"))
     drive(nt, 'nodes["rain_ripples_orbit"].inputs["Z"].default_value', circle_expr(0.5, g["ripple_cycles"], n_frames, "sin"))
     height = _math(nt, "ADD", _math(nt, "MULTIPLY", rip.outputs["Fac"], _math(nt, "MULTIPLY", puddle, 1.0)),
-                   _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
-                         _math(nt, "SUBTRACT", 1.0, puddle)))
+                   _relief(nt, _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, joint),
+                                     _math(nt, "SUBTRACT", 1.0, puddle)), 0.01 / g["ripple_depth"]))
     bump = nt.nodes.new("ShaderNodeBump")
     bump.name = "rain_ripples_bump"
     bump.inputs["Strength"].default_value = g["ripple_strength"]
@@ -93,6 +93,13 @@ def wet_paving(name: str, g: dict, n_frames: int):
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     nt.links.new(p.outputs[0], out.inputs["Surface"])
     return mat
+
+
+def _relief(nt, value, scale):
+    """Joints and puddle rims share the ripples' bump; this keeps them 1 cm deep whatever the ripple depth."""
+    out = _math(nt, "MULTIPLY", value, scale)
+    out.node.name = "slab_relief_scale"
+    return out
 
 
 def concrete(name: str, color, roughness: float = 0.75):
@@ -172,7 +179,9 @@ def facade(name: str, f: dict, seed: int):
     if f.get("streaks", 0.0) > 0:
         # rain staining: noise stretched tall, so dark runs hang down the face
         sv = nt.nodes.new("ShaderNodeCombineXYZ")
-        nt.links.new(_math(nt, "MULTIPLY", x, 4.0), sv.inputs[0])
+        # along the face: x on faces that run along x, y on the end faces of a block
+        along = _math(nt, "ADD", x, x.node.outputs["Y"])
+        nt.links.new(_math(nt, "MULTIPLY", along, 4.0), sv.inputs[0])
         nt.links.new(_math(nt, "MULTIPLY", z, 0.2), sv.inputs[1])
         sv.inputs[2].default_value = seed * 0.71
         st = nt.nodes.new("ShaderNodeTexNoise")
