@@ -55,3 +55,12 @@
 {"type": "iteration", "target": "plaza", "iter": 52, "status": "discard", "score": 0.7144, "desc": "facade [0.44,0.5,0.52] + shade 0.5"}
 {"type": "iteration", "target": "plaza", "iter": 53, "status": "keep", "score": 0.7184, "desc": "facade.color [0.46,0.52,0.55] + cantilever.shade 0.44: lighter blue-grey precast facade, the block kept in shadow (+0.021: histogram +0.03, palette +0.01, brightness +0.05)"}
 {"type": "iteration", "target": "plaza", "iter": 54, "status": "discard", "score": 0.7195, "desc": "facade [0.52,0.58,0.61] + shade 0.39 (+0.0011, below min delta)"}
+{"type": "iteration", "target": "plaza", "iter": 55, "status": "discard", "score": 0.7178, "desc": "camera.target z 2.2"}
+{"type": "iteration", "target": "plaza", "iter": 56, "status": "discard", "score": 0.7176, "desc": "camera.lens 26"}
+{"type": "iteration", "target": "plaza", "iter": 57, "status": "discard", "score": 0.7195, "desc": "camera.location x -1 (+0.0011)"}
+{"type": "iteration", "target": "plaza", "iter": 58, "status": "discard", "score": 0.7128, "desc": "camera.location x +1"}
+{"type": "iteration", "target": "plaza", "iter": 59, "status": "discard", "score": 0.6846, "desc": "facade.lobby_strength 0.7"}
+{"type": "iteration", "target": "plaza", "iter": 60, "status": "discard", "score": 0.716, "desc": "facade.lobby_light [1.0,0.48,0.2]"}
+{"type": "iteration", "target": "plaza", "iter": 61, "status": "discard", "score": 0.7177, "desc": "cantilever.lamp_power 800"}
+{"type": "iteration", "target": "plaza", "iter": 62, "status": "keep", "score": 0.7252, "desc": "facade.lobby_strength 1.2: the lobby glows brighter and paler, as in the reference (+0.0068: layout +0.04, brightness +0.07)"}
+{"type": "iteration", "target": "plaza", "iter": 63, "status": "discard", "score": 0.7058, "desc": "facade.lobby_strength 1.5"}
