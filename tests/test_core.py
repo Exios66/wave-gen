@@ -284,6 +284,30 @@ def test_preset_with_a_null_number_is_rejected(tmp_path, monkeypatch):
         config.load("bad")
 
 
-def test_every_shipped_preset_passes_the_type_check():
+def test_every_shipped_preset_passes_the_type_check(monkeypatch):
+    monkeypatch.delenv("WAVEGEN_PRESET_PATH", raising=False)   # a same-named user preset would hide a shipped one
     for name in config.list_presets():
         config.load(name)
+
+
+@pytest.mark.parametrize("override", ["lights=null", "lights=3", "render=\"fast\""])
+def test_a_whole_section_replaced_by_a_non_object_is_rejected(override):
+    """``lights=null`` used to skip every numeric check below it and crash the scene build later."""
+    with pytest.raises(ValueError, match=override.split("=")[0]):
+        config.load("poolrooms", [override])
+
+
+def test_seconds_flag_replaces_a_null_duration_before_the_type_check(tmp_path, monkeypatch, capsys):
+    from wavegen import cli
+    (tmp_path / "nulldur.json").write_text('{"render": {"seconds": null}}')
+    monkeypatch.setenv("WAVEGEN_PRESET_PATH", str(tmp_path))
+    out = tmp_path / "a.wav"
+    cli.main(["audio", "--preset", "nulldur", "--seconds", "0.5", "-o", str(out)])
+    assert out.exists()
+
+
+def test_cli_reports_a_bad_setting_without_a_traceback():
+    from wavegen import cli
+    with pytest.raises(SystemExit) as e:
+        cli.main(["audio", "--set", "render.seconds=null", "-o", "/nonexistent/never.wav"])
+    assert "render.seconds" in str(e.value.code) and str(e.value.code).startswith("wavegen:")

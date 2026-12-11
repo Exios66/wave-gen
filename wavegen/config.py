@@ -385,7 +385,8 @@ def _is_number(v) -> bool:
 
 def wrong_types(cfg: dict, base: dict, path: str = "") -> list[str]:
     """Dotted keys whose default in ``base`` is a number but whose value in ``cfg`` is not
-    (null, a word, a bool). Defaults of None, strings, bools and lists are free-form."""
+    (null, a word, a bool), and sections replaced by something that is not an object.
+    Defaults of None, strings, bools and lists are free-form."""
     bad = []
     for k, d in base.items():
         if k not in cfg:
@@ -393,6 +394,8 @@ def wrong_types(cfg: dict, base: dict, path: str = "") -> list[str]:
         v, p = cfg[k], f"{path}{k}"
         if isinstance(d, dict) and isinstance(v, dict):
             bad += wrong_types(v, d, p + ".")
+        elif isinstance(d, dict):
+            bad.append(f"{p}={json.dumps(v)}")
         elif _is_number(d) and not _is_number(v):
             bad.append(f"{p}={json.dumps(v)}")
     return bad
@@ -433,7 +436,7 @@ def load(preset: str | None = None, overrides: list[str] | None = None) -> dict:
         set_dotted(cfg, item)
     bad = wrong_types(cfg, DEFAULTS)
     if bad:
-        raise ValueError(f"these settings need a number: {', '.join(bad)}")
+        raise ValueError(f"these settings need a number (a section, an object): {', '.join(bad)}")
     return cfg
 
 
