@@ -232,3 +232,81 @@ def test_ungraded_16bit_rgba_png_is_not_posterized(tmp_path):
     b = np.frombuffer(got, np.uint8).reshape(h, w, 3).astype(int)
     # the halation screen-blend only brightens, a little; it never swaps hues
     assert np.abs(b - a).max() < 40
+
+
+def _levels_across_a_shallow_ramp(pc, w=512, h=8):
+    """Push a 16-bit ramp from 0.40 to 0.44 through the filtergraph; count the distinct luma steps."""
+    ramp = np.linspace(0.40, 0.44, w)
+    img = np.repeat(np.repeat(ramp[None, :, None], h, 0), 3, 2)
+    raw = (img * 65535).astype("<u2").tobytes()
+    out = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{w}x{h}", "-i", "-",
+                          "-filter_complex", post.filtergraph(pc, w, h), "-map", "[vout]",
+                          "-f", "rawvideo", "-pix_fmt", "gray16le", "-"],
+                         input=raw, capture_output=True, check=True).stdout
+    row = np.frombuffer(out, "<u2").reshape(h, w)[h // 2]
+    return len(np.unique(row))
+
+
+@pytest.mark.parametrize("grade,halation", [(False, 0.2), (True, 0.22)])
+def test_ten_bit_output_keeps_a_shallow_gradient_smooth(grade, halation):
+    base = dict(config.DEFAULTS["post"], grade=grade, halation=halation, grain=0, vignette=0.3, chroma_shift=2)
+    eight = _levels_across_a_shallow_ramp(dict(base, bit_depth=8))
+    ten = _levels_across_a_shallow_ramp(dict(base, bit_depth=10))
+    assert ten >= 3 * eight                 # 10 bits all the way through: no filter drops back to 8
+
+
+def test_bit_depth_defaults_to_eight():
+    assert config.DEFAULTS["post"]["bit_depth"] == 8
+
+
+@pytest.mark.parametrize("grade", [False, True])
+def test_ten_bit_output_looks_like_eight_bit(grade):
+    pc = dict(config.DEFAULTS["post"], grade=grade, halation=0.2, grain=0, vignette=0.3, chroma_shift=2,
+              diffusion=0.3, pink_wash={"strength": 0.5})
+    w, h = 160, 90
+
+    def run(depth):
+        # a full ramp, so highlights cross the halation threshold and the blends see large values
+        ramp = np.broadcast_to(np.linspace(0.02, 0.98, w)[None, :, None], (h, w, 3))
+        raw = (ramp * 65535).astype("<u2").tobytes()
+        out = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{w}x{h}",
+                              "-i", "-", "-filter_complex", post.filtergraph(dict(pc, bit_depth=depth), w, h),
+                              "-map", "[vout]", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"],
+                             input=raw, capture_output=True, check=True).stdout
+        return np.frombuffer(out, "<u2").reshape(h, w, 3) / 65535
+
+    # same grade, vignette and halation, just finer steps; eq's own 8-bit YUV round trip tints grey by
+    # about 0.015 a channel, which the 16-bit matrix does not, so allow a little more than that
+    assert np.abs(run(10) - run(8)).max() < 0.05
+
+
+def test_assemble_writes_a_ten_bit_stream(tmp_path):
+    cfg = config.load("poolrooms", ["render.fps=2", "render.seconds=2", "render.resolution=[64,36]",
+                                    "post.bit_depth=10"])
+    (tmp_path / "frames").mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=64x36:r=2:d=2",
+                    "-pix_fmt", "rgb48be", str(tmp_path / "frames" / "frame_%05d.png")], check=True)
+    mp4 = post.assemble(tmp_path / "frames", tmp_path / "o.mp4", cfg)
+    assert _probe(mp4, "stream=pix_fmt", "v:0") == "yuv420p10le"
+
+
+def _grain_on_flat_grey(pc, w=160, h=90, frames=2):
+    """Push flat mid-grey through the filtergraph; return the last frame as floats."""
+    raw = (np.full((frames, h, w, 3), 0.5) * 65535).astype("<u2").tobytes()
+    out = subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{w}x{h}", "-i", "-",
+                          "-filter_complex", post.filtergraph(pc, w, h), "-map", "[vout]",
+                          "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"],
+                         input=raw, capture_output=True, check=True).stdout
+    return np.frombuffer(out, "<u2").reshape(-1, h, w, 3)[-1] / 65535
+
+
+@pytest.mark.parametrize("chroma_shift", [0, 2])
+def test_ten_bit_grain_matches_eight_bit_grain(chroma_shift):
+    pc = dict(config.DEFAULTS["post"], grade=False, halation=0, grain=5, vignette=0, chroma_shift=chroma_shift,
+              diffusion=0, pink_wash={})
+    eight = _grain_on_flat_grey(dict(pc, bit_depth=8))
+    ten = _grain_on_flat_grey(dict(pc, bit_depth=10))
+    # the same film grain, measured in 8-bit units, at either depth: not scrambled, not lost
+    assert eight.std() > 0.004
+    assert abs(ten.std() - eight.std()) < 0.25 * eight.std()
+    assert abs(ten.mean() - eight.mean()) < 0.01

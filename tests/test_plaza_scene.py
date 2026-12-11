@@ -211,3 +211,106 @@ def test_lobby_overhang_sets_the_glass_further_back_from_the_front_edge_only():
 
 def test_lobby_overhang_defaults_to_none():
     assert config.DEFAULTS["plaza"]["cantilever"]["lobby_overhang"] == 0.0
+
+
+def _base_colour_feeds(mat_name):
+    nodes = bpy.data.materials[mat_name].node_tree.nodes
+    names = set()
+    for n in nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            names |= {name for name, _ in _feeds(n.inputs["Base Color"])}
+    return names
+
+
+def _feeds_normal(mat_name):
+    nodes = bpy.data.materials[mat_name].node_tree.nodes
+    names = set()
+    for n in nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            names |= {name for name, _ in _feeds(n.inputs["Normal"])}
+    return names
+
+
+def test_concrete_grain_textures_the_facade_and_the_block():
+    _build("plaza.facade.grain=0.5")
+    for mat in ("Facade", "FacadeFrame", "Concrete"):
+        assert "concrete_grain" in _base_colour_feeds(mat), mat
+        assert "concrete_grain" in _feeds_normal(mat), mat      # pores read in the light too
+
+
+def test_concrete_grain_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["facade"]["grain"] == 0.0
+    _build("plaza.facade.grain=0.0")
+    for mat in ("Facade", "FacadeFrame", "Concrete"):
+        assert "concrete_grain" not in bpy.data.materials[mat].node_tree.nodes, mat
+
+
+def test_window_interior_varies_the_glow_inside_lit_windows():
+    _build("plaza.facade.interior=0.6")
+    nodes = bpy.data.materials["Facade"].node_tree.nodes
+    em = [n for n in nodes if n.type == "EMISSION"][0]
+    assert "window_interior" in {name for name, _ in _feeds(em.inputs["Strength"])}
+
+
+def test_window_interior_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["facade"]["interior"] == 0.0
+    _build("plaza.facade.interior=0.0")
+    assert "window_interior" not in bpy.data.materials["Facade"].node_tree.nodes
+
+
+def test_paving_aggregate_speckles_the_stone():
+    _build("plaza.ground.aggregate=0.4")
+    assert "paving_aggregate" in _base_colour_feeds("WetPaving")
+
+
+def test_paving_aggregate_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["ground"]["aggregate"] == 0.0
+    _build("plaza.ground.aggregate=0.0")
+    assert "paving_aggregate" not in bpy.data.materials["WetPaving"].node_tree.nodes
+
+
+def _leaf_faces(name):
+    me = bpy.data.objects[name].data
+    return [p for p in me.polygons if me.materials[p.material_index].name.startswith("PlazaLeaves")]
+
+
+def test_crown_detail_gives_finer_smooth_shaded_crowns():
+    _build("plaza.crown_detail=0")
+    coarse = len(_leaf_faces("Tree.0"))
+    _build("plaza.crown_detail=1")
+    fine = _leaf_faces("Tree.0")
+    assert len(fine) > 2 * coarse
+    assert all(p.use_smooth for p in fine)
+
+
+def test_crown_detail_is_off_by_default():
+    assert config.DEFAULTS["plaza"]["crown_detail"] == 0
+
+
+def _mist_mix():
+    ng = bpy.context.scene.compositing_node_group
+    return next((n for n in ng.nodes if n.bl_idname == "ShaderNodeMix" and n.label == "Mist"), None)
+
+
+def test_mist_fades_distance_toward_the_sky():
+    cfg = _build("render.mist.strength=0.4", "render.mist.start=12", "render.mist.depth=90")
+    mix = _mist_mix()
+    assert mix is not None and bpy.context.view_layer.use_pass_mist
+    ms = bpy.context.scene.world.mist_settings
+    assert (ms.start, ms.depth) == pytest.approx((12, 90))
+    # the factor comes from the mist pass, scaled by the strength
+    fac = mix.inputs["Factor"].links[0].from_node
+    assert fac.bl_idname == "ShaderNodeMath" and fac.inputs[1].default_value == pytest.approx(0.4)
+    assert fac.inputs[0].links[0].from_socket.name == "Mist"
+    # and it fades to the sky's own radiance, so far blocks sink into it rather than greying over
+    sky = [c * cfg["lights"]["world_strength"] for c in cfg["palette"]["world"]]
+    assert list(mix.inputs[7].default_value)[:3] == pytest.approx(sky, rel=1e-3)
+    # in the image path: the render goes in, and the faded image goes on to bloom and the lens
+    assert mix.inputs[6].links[0].from_socket.name == "Image"
+    assert mix.outputs[2].links and mix.outputs[2].links[0].to_node.bl_idname == "CompositorNodeGlare"
+
+
+def test_mist_is_off_by_default():
+    _build("render.mist.strength=0")
+    assert _mist_mix() is None
+    assert not bpy.context.view_layer.use_pass_mist

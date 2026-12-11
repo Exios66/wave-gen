@@ -43,6 +43,9 @@ DEFAULTS: dict = {
         "motion_blur": 0.5,          # shutter in frames; 0 disables (smooth dust / camera motion)
         "bloom": {"threshold": 1.4, "strength": 0.4, "size": 0.7},   # only lamps bloom; no milky veil
         "lens": {"distortion": -0.012, "dispersion": 0.012},
+        # distance fade toward the sky's own colour (world colour x strength), from start over depth
+        # metres; 0 adds no pass and no node
+        "mist": {"strength": 0.0, "start": 15.0, "depth": 120.0},
         "format": "PNG",             # PNG frames -> post.py assembles MP4
     },
     "palette": {
@@ -273,6 +276,7 @@ DEFAULTS: dict = {
             "roughness": 0.32,         # wet stone outside the puddles
             "ripple_scale": 35.0, "ripple_strength": 0.12, "ripple_cycles": 12,
             "ripple_depth": 0.01,      # how far (m) the ripples bump the water: deeper bends reflections more
+            "aggregate": 0.0,          # fine stone speckle in the slabs, 0..1
         },
         "facade": {
             "start": [17.0, 0.0], "end": [-1.0, 90.0],   # the face toward the plaza, left to right as seen
@@ -286,6 +290,8 @@ DEFAULTS: dict = {
             "window_light": [1.0, 0.5, 0.2], "window_strength": 5.0,
             "lobby_light": [1.0, 0.55, 0.28], "lobby_strength": 3.0,
             "streaks": 0.0,            # dark rain staining running down the concrete, 0..1
+            "grain": 0.0,              # fine pores and aggregate in the concrete, colour and bump, 0..1
+            "interior": 0.0,           # lit windows vary inside: brighter toward the ceiling, uneven, 0..1
         },
         "cantilever": {
             "enabled": True,
@@ -297,6 +303,7 @@ DEFAULTS: dict = {
         },
         "far_blocks": [[-34.0, 95.0, 14.0, 12.0, 34.0], [-14.0, 110.0, 16.0, 10.0, 26.0]],  # x, y, w, d, h
         "trees": [[8.5, 32.0, 6.0], [-4.5, 46.0, 5.0], [10.0, 58.0, 5.5]],                   # x, y, height
+        "crown_detail": 0,             # 0 = a few faceted leaf clumps; 1-2 = more, finer, smooth-shaded
         "planter": {"size": [3.2, 3.2, 0.55], "uplight": 120.0},
         "bollards": [[4.0, 20.0], [6.5, 30.0], [3.0, 40.0], [-8.0, 22.0], [-2.0, 30.0], [1.0, 52.0]],
         "bollard": {"height": 0.9, "radius": 0.11, "power": 25.0, "color": [0.85, 0.92, 1.0]},
@@ -318,6 +325,7 @@ DEFAULTS: dict = {
         "pink_wash": {"strength": 0.0, "color": [1.0, 0.80, 0.92], "extent": 0.45, "peak": 0.0, "edge": 0.0},
         "crt_on_tv": False,           # re-photograph look (moire/scan + bezel)
         "crf": 16,
+        "bit_depth": 8,               # 8 | 10: 10 keeps smooth skies and wet reflections free of banding
     },
 }
 

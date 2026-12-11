@@ -27,6 +27,9 @@ def build(cfg: dict, bounds) -> None:
     bg.inputs["Color"].default_value = (*pal["world"], 1.0)
     bg.inputs["Strength"].default_value = li["world_strength"]
     bpy.context.scene.world = world
+    mist = cfg["render"]["mist"]
+    world.mist_settings.start, world.mist_settings.depth = mist["start"], mist["depth"]
+    world.mist_settings.falloff = "LINEAR"
 
     # pink / lavender accent from off-screen left (tints the computer's flank)
     acc = bpy.data.lights.new("AccentLight", "AREA")
