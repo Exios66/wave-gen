@@ -62,5 +62,5 @@
 {"type": "iteration", "target": "plaza", "iter": 59, "status": "discard", "score": 0.6846, "desc": "facade.lobby_strength 0.7"}
 {"type": "iteration", "target": "plaza", "iter": 60, "status": "discard", "score": 0.716, "desc": "facade.lobby_light [1.0,0.48,0.2]"}
 {"type": "iteration", "target": "plaza", "iter": 61, "status": "discard", "score": 0.7177, "desc": "cantilever.lamp_power 800"}
-{"type": "iteration", "target": "plaza", "iter": 62, "status": "keep", "score": 0.7252, "desc": "facade.lobby_strength 1.2: the lobby glows brighter and paler, as in the reference (+0.0068: layout +0.04, brightness +0.07)"}
+{"type": "iteration", "target": "plaza", "iter": 62, "status": "keep", "score": 0.7252, "desc": "facade.lobby_strength 3.0 -> 1.2: dimmer lobby and facade glazing, less amber flare than the reference shows (+0.0068)"}
 {"type": "iteration", "target": "plaza", "iter": 63, "status": "discard", "score": 0.7058, "desc": "facade.lobby_strength 1.5"}
