@@ -125,7 +125,8 @@
         0.12
       ],
       "puddles": 0.5,
-      "roughness": 0.16
+      "roughness": 0.08,
+      "puddle_scale": 1.0
     },
     "facade": {
       "color": [
