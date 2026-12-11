@@ -37,9 +37,12 @@ PREVIEW = [
 
 def _cfg(args) -> dict:
     over = list(PREVIEW if getattr(args, "preview", False) else []) + list(args.set or [])
-    cfg = config.load(args.preset, over)
     if getattr(args, "seconds", None) is not None:
-        cfg["render"]["seconds"] = args.seconds
+        over.append(f"render.seconds={args.seconds!r}")       # after --set, so the flag still wins
+    try:
+        cfg = config.load(args.preset, over)
+    except ValueError as e:
+        raise SystemExit(f"wavegen: {e}") from None
     if getattr(args, "engine", None):
         cfg["render"]["engine"] = args.engine
     from .frames import loop_frame_count

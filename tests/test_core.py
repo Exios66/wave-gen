@@ -261,3 +261,53 @@ def test_subset_hint_survives_a_folder_name_with_spaces():
     cmd = hint[hint.index("`") + 1:hint.rindex("`")]
     assert shlex.split(cmd) == ["wavegen", "post", "out/my run/frames", "--preset", "out/my run/config.json",
                                 "-o", "out/my run/loop.mp4"]
+
+
+@pytest.mark.parametrize("override", ["lights.cove_power=null", "room.wall_wainscot=null",
+                                      "lights.cove_spread=null", "lights.cove_power=bright",
+                                      "lights.cove_power=true"])
+def test_numeric_keys_reject_non_numbers(override):
+    """A null or a word where the default is a number would crash the scene build after it resets Blender."""
+    with pytest.raises(ValueError, match=override.split("=")[0]):
+        config.load("poolrooms", [override])
+
+
+def test_numeric_keys_accept_ints_and_floats():
+    cfg = config.load("poolrooms", ["lights.cove_power=3000", "room.wall_wainscot=1.5"])
+    assert cfg["lights"]["cove_power"] == 3000 and cfg["room"]["wall_wainscot"] == 1.5
+
+
+def test_preset_with_a_null_number_is_rejected(tmp_path, monkeypatch):
+    (tmp_path / "bad.json").write_text('{"lights": {"cove_power": null}}')
+    monkeypatch.setenv("WAVEGEN_PRESET_PATH", str(tmp_path))
+    with pytest.raises(ValueError, match="lights.cove_power"):
+        config.load("bad")
+
+
+def test_every_shipped_preset_passes_the_type_check(monkeypatch):
+    monkeypatch.delenv("WAVEGEN_PRESET_PATH", raising=False)   # a same-named user preset would hide a shipped one
+    for name in config.list_presets():
+        config.load(name)
+
+
+@pytest.mark.parametrize("override", ["lights=null", "lights=3", "render=\"fast\""])
+def test_a_whole_section_replaced_by_a_non_object_is_rejected(override):
+    """``lights=null`` used to skip every numeric check below it and crash the scene build later."""
+    with pytest.raises(ValueError, match=override.split("=")[0]):
+        config.load("poolrooms", [override])
+
+
+def test_seconds_flag_replaces_a_null_duration_before_the_type_check(tmp_path, monkeypatch, capsys):
+    from wavegen import cli
+    (tmp_path / "nulldur.json").write_text('{"render": {"seconds": null}}')
+    monkeypatch.setenv("WAVEGEN_PRESET_PATH", str(tmp_path))
+    out = tmp_path / "a.wav"
+    cli.main(["audio", "--preset", "nulldur", "--seconds", "0.5", "-o", str(out)])
+    assert out.exists()
+
+
+def test_cli_reports_a_bad_setting_without_a_traceback():
+    from wavegen import cli
+    with pytest.raises(SystemExit) as e:
+        cli.main(["audio", "--set", "render.seconds=null", "-o", "/nonexistent/never.wav"])
+    assert "render.seconds" in str(e.value.code) and str(e.value.code).startswith("wavegen:")
