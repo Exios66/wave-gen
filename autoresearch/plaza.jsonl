@@ -1,1 +1,2 @@
 {"type": "rebaseline", "target": "plaza", "score": 0.5387, "desc": "rain_plaza first pass: plaza scene kind, facade relief, exposure -0.2, cool concrete, chroma_shift 0", "components": {"palette": 0.7899, "histogram": 0.4487, "layout": 0.579, "detail": 0.0, "brightness": 0.7446, "contrast": 0.6123}}
+{"type": "rebaseline", "target": "plaza", "score": 0.5381, "desc": "references regenerated with true screen proportions (#50 fixes); scene unchanged"}
