@@ -56,3 +56,12 @@ def test_plaza_variants_keep_room_for_the_lobby():
         i = c["lobby_inset"]
         assert c["max"][0] - c["min"][0] - i > 0.5, seed
         assert c["max"][1] - c["min"][1] - 2 * i > 0.5, seed
+
+
+def test_plaza_variants_keep_room_for_the_lobby_behind_an_overhang():
+    tight = config.load("rain_plaza", ["plaza.cantilever.max=[-3.0,20.2,18.0]",
+                                       "plaza.cantilever.lobby_overhang=4.0"])   # 8.2 deep
+    for seed in range(60):
+        c = config.mutate(tight, seed, 1.0)["plaza"]["cantilever"]
+        depth = c["max"][1] - c["min"][1] - 2 * c["lobby_inset"] - c["lobby_overhang"]
+        assert depth > 0.5, seed

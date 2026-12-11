@@ -86,11 +86,12 @@ def _cantilever(cfg, col):
     shade = [v * c["shade"] for v in cfg["plaza"]["facade"]["color"]]
     box("Cantilever", (x0, y0, z0), (x1, y1, z1), col, PM.concrete("Concrete", shade))
     i = c["lobby_inset"]
+    front = i + c["lobby_overhang"]
     f = cfg["plaza"]["facade"]
-    box("Lobby", (x0 + 0.01, y0 + i, 0.01), (x1 - i, y1 - i, z0 - 0.01), col,
+    box("Lobby", (x0 + 0.01, y0 + front, 0.01), (x1 - i, y1 - i, z0 - 0.01), col,
         PM.glazing("LobbyGlass", f["lobby_light"], f["lobby_strength"], 1.6))
     # the lamp in the soffit, out in front of the glass: a glowing disc and its light
-    lx, ly, lz = (x0 + x1) / 2 + (x1 - x0) * 0.25, y0 + i / 2, z0 - 0.02
+    lx, ly, lz = (x0 + x1) / 2 + (x1 - x0) * 0.25, y0 + front / 2, z0 - 0.02
     bm = bmesh.new()
     bmesh.ops.create_circle(bm, cap_ends=True, radius=0.35, segments=24)
     shade = obj_from_bmesh("Lobby.lampshade", bm, col, M.emission("SoffitLamp", c["lamp_color"], 25.0))

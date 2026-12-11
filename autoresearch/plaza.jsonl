@@ -64,3 +64,22 @@
 {"type": "iteration", "target": "plaza", "iter": 61, "status": "discard", "score": 0.7177, "desc": "cantilever.lamp_power 800"}
 {"type": "iteration", "target": "plaza", "iter": 62, "status": "keep", "score": 0.7252, "desc": "facade.lobby_strength 0.9 -> 1.2: brighter lobby and facade glazing, as in the reference (+0.0068)"}
 {"type": "iteration", "target": "plaza", "iter": 63, "status": "discard", "score": 0.7058, "desc": "facade.lobby_strength 1.5"}
+{"type": "iteration", "target": "plaza", "iter": 64, "status": "discard", "score": 0.6935, "desc": "cantilever near edge y 12 -> 8"}
+{"type": "iteration", "target": "plaza", "iter": 65, "status": "discard", "score": 0.6818, "desc": "cantilever near edge y 4"}
+{"type": "iteration", "target": "plaza", "iter": 66, "status": "discard", "score": 0.6783, "desc": "cantilever near edge y 0"}
+{"type": "iteration", "target": "plaza", "iter": 67, "status": "discard", "score": 0.7277, "desc": "cantilever.lobby_inset 4 (+0.0025, under the bar)"}
+{"type": "iteration", "target": "plaza", "iter": 68, "status": "discard", "score": 0.7158, "desc": "cantilever.lobby_inset 6"}
+{"type": "iteration", "target": "plaza", "iter": 69, "status": "discard", "score": 0.7042, "desc": "cantilever soffit z 4.4 -> 5.5"}
+{"type": "iteration", "target": "plaza", "iter": 70, "status": "discard", "score": 0.7053, "desc": "near edge y 9 + lobby_inset 5"}
+{"type": "iteration", "target": "plaza", "iter": 71, "status": "discard", "score": 0.7049, "desc": "camera.target x 2 + inset 4: soffit shows as a sloped wedge, block slides left"}
+{"type": "iteration", "target": "plaza", "iter": 72, "status": "discard", "score": 0.6833, "desc": "camera.target x 4 + inset 4"}
+{"type": "iteration", "target": "plaza", "iter": 73, "status": "discard", "score": 0.6655, "desc": "camera.target x 6 + inset 4"}
+{"type": "iteration", "target": "plaza", "iter": 74, "status": "discard", "score": 0.7171, "desc": "camera.target x 4 + block shifted right to [-17..-0.5] + inset 4"}
+{"type": "iteration", "target": "plaza", "iter": 75, "status": "discard", "score": 0.7168, "desc": "same + facade.start [22,0]"}
+{"type": "iteration", "target": "plaza", "iter": 76, "status": "discard", "score": 0.7179, "desc": "same + facade.end [4,90]"}
+{"type": "iteration", "target": "plaza", "iter": 77, "status": "keep", "score": 0.7283, "desc": "new cantilever.lobby_overhang 4: lobby glass set 4 m further back from the block's front edge only, more soffit in view, lamp in front of the glass (+0.0031)"}
+{"type": "iteration", "target": "plaza", "iter": 78, "status": "discard", "score": 0.7108, "desc": "lobby_overhang 6 + near edge y 8"}
+{"type": "iteration", "target": "plaza", "iter": 79, "status": "discard", "score": 0.6926, "desc": "lobby_overhang 8 + near edge y 6"}
+{"type": "iteration", "target": "plaza", "iter": 80, "status": "discard", "score": 0.7271, "desc": "lobby_overhang 3"}
+{"type": "iteration", "target": "plaza", "iter": 81, "status": "discard", "score": 0.7249, "desc": "lobby_overhang 5"}
+{"type": "iteration", "target": "plaza", "iter": 82, "status": "discard", "score": 0.7253, "desc": "lobby_overhang 4 + lobby_inset 3"}

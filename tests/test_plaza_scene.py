@@ -196,3 +196,18 @@ def test_cantilever_concrete_can_be_darker_than_the_facade():
 
 def test_cantilever_shade_defaults_to_the_facade_colour():
     assert config.DEFAULTS["plaza"]["cantilever"]["shade"] == 1.0
+
+
+def test_lobby_overhang_sets_the_glass_further_back_from_the_front_edge_only():
+    cfg = _build("plaza.cantilever.lobby_overhang=5.0")
+    c = cfg["plaza"]["cantilever"]
+    (_, ly0, _), (_, ly1, _) = _bounds("Lobby")
+    (_, cy0, _), (_, cy1, _) = _bounds("Cantilever")
+    assert ly0 == pytest.approx(cy0 + c["lobby_inset"] + 5.0, abs=1e-3)
+    assert ly1 == pytest.approx(cy1 - c["lobby_inset"], abs=1e-3)   # the back stays put
+    y = bpy.data.objects["Lobby.lamp"].location[1]
+    assert cy0 < y < ly0                # the lamp still hangs in front of the glass
+
+
+def test_lobby_overhang_defaults_to_none():
+    assert config.DEFAULTS["plaza"]["cantilever"]["lobby_overhang"] == 0.0
