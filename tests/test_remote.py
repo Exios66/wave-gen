@@ -115,8 +115,11 @@ def cli_backend(monkeypatch, fake_backend):
     return fake_backend
 
 
-def test_remote_still_checks_tokens_before_building(monkeypatch):
+def test_remote_still_checks_tokens_before_building(monkeypatch, tmp_path):
     monkeypatch.delenv("MODAL_TOKEN_ID", raising=False)
+    monkeypatch.delenv("MODAL_TOKEN_SECRET", raising=False)
+    monkeypatch.setenv("MODAL_CONFIG_PATH", str(tmp_path / "no-modal.toml"))   # ignore a saved `modal setup`
+    monkeypatch.setattr(cli, "_remote_backend", lambda *a: pytest.fail("reached the real Modal backend"))
     monkeypatch.setattr("wavegen.scene.build_scene", lambda *a, **k: pytest.fail("built a scene"))
     with pytest.raises(SystemExit, match="MODAL_TOKEN_ID"):
         cli.main(["still", "--remote", "modal", "-o", "out/x.png"])
@@ -289,3 +292,46 @@ def test_the_modal_backend_checks_the_deployed_code_in_preflight(monkeypatch):
     monkeypatch.setattr(modal_app, "deployed_hash", lambda: None)
     with pytest.raises(SystemExit, match="not deployed"):
         modal_app.backend("L4").preflight()
+
+
+def test_a_saved_home_relative_font_is_fingerprinted(tmp_path, monkeypatch):
+    from wavegen.frames import file_digest
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "Brand.ttf").write_bytes(b"v1")
+    first = file_digest("~/Brand.ttf")
+    assert first is not None
+    (tmp_path / "Brand.ttf").write_bytes(b"v2")
+    assert file_digest("~/Brand.ttf") != first
+
+
+@pytest.mark.parametrize("gpu", ["L4", "l4", "L4:2", "A100-80GB:4"])
+def test_valid_gpu_specs_pass(gpu):
+    remote.check_gpu(gpu)
+
+
+@pytest.mark.parametrize("gpu", ["L4:bad", "L4:0", "", ":2", "L4:"])
+def test_a_malformed_gpu_spec_stops_before_frames_are_touched(gpu):
+    with pytest.raises(SystemExit, match="--gpu"):
+        remote.check_gpu(gpu)
+
+
+def test_the_modal_preflight_checks_the_gpu_too(monkeypatch):
+    modal_app, _, _ = _fake_modal(monkeypatch, lambda b: True)
+    with pytest.raises(SystemExit, match="--gpu"):
+        modal_app.backend("L4:bad").preflight()
+
+
+def test_a_deploy_that_fails_leaves_no_trusted_fingerprint(monkeypatch):
+    pytest.importorskip("modal")
+    from wavegen.remote import modal_app
+    written = []
+    monkeypatch.setattr(modal_app, "_write_hash", written.append)
+
+    def boom(**kw):
+        raise RuntimeError("deploy failed")
+    monkeypatch.setattr(modal_app.app, "deploy", boom)
+    with pytest.raises(RuntimeError):
+        modal_app.deploy()
+    assert written == [modal_app.DEPLOYING]                 # cleared first, never set to the new hash
+    with pytest.raises(SystemExit, match="deploy"):
+        remote.check_deployed(modal_app.DEPLOYING, remote.source_hash())

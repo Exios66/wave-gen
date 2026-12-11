@@ -75,7 +75,7 @@ def file_digest(path) -> str | None:
     """Content hash of a file a config points at (None if there is no such file). Content, not
     mtime, so the same file gives the same answer on every machine that renders a shard."""
     try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16] if path else None
+        return hashlib.sha256(Path(path).expanduser().read_bytes()).hexdigest()[:16] if path else None
     except OSError:
         return None
 

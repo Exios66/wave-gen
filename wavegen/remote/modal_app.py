@@ -24,7 +24,7 @@ from typing import Iterable
 
 import modal
 
-from . import APP_NAME, Backend, check_deployed, source_hash
+from . import APP_NAME, DEPLOYING, Backend, check_deployed, check_gpu, source_hash
 
 DEFAULT_GPU = "L4"
 META_VOLUME = f"{APP_NAME}-meta"     # holds HASH_FILE, written by deploy()
@@ -66,15 +66,23 @@ class Renderer:
 
 
 def deploy() -> str:
-    """Deploy (or update) the app and record which source it runs. Starts no containers."""
-    import io
+    """Deploy (or update) the app and record which source it runs. Starts no containers.
+
+    The recorded fingerprint is cleared first and set only after the deploy succeeds, so a
+    deploy that fails halfway leaves jobs refusing to run rather than trusting an old record."""
     digest = source_hash()
+    _write_hash(DEPLOYING)
     with modal.enable_output():
         app.deploy(name=APP_NAME, tag=digest)
+    _write_hash(digest)
+    return digest
+
+
+def _write_hash(value: str) -> None:
+    import io
     vol = modal.Volume.from_name(META_VOLUME, create_if_missing=True)
     with vol.batch_upload(force=True) as up:
-        up.put_file(io.BytesIO(digest.encode()), HASH_FILE)
-    return digest
+        up.put_file(io.BytesIO(value.encode()), HASH_FILE)
 
 
 def deployed_hash() -> str | None:
@@ -131,7 +139,11 @@ def backend(gpu: str = DEFAULT_GPU) -> Backend:
                     except Exception as e:                     # keep cancelling the rest
                         print(f"[wavegen] remote: could not cancel {fc.object_id}: {e}", flush=True)
 
-    call.preflight = lambda: check_deployed(deployed_hash())     # before the frames folder is touched
+    def preflight():                                     # before the frames folder is touched
+        check_gpu(gpu)
+        check_deployed(deployed_hash())
+
+    call.preflight = preflight
     return call
 
 

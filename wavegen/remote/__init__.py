@@ -67,9 +67,23 @@ def source_hash(root: Path | None = None) -> str:
     return h.hexdigest()[:16]
 
 
+DEPLOYING = "deploying"               # recorded while a deploy is under way, or after one failed
+
+
+def check_gpu(gpu: str) -> None:
+    """Stop unless ``gpu`` has Modal's form, NAME or NAME:COUNT (COUNT a positive integer).
+    Runs before the frames folder is touched; an unknown NAME is caught by Modal itself."""
+    name, sep, count = (gpu or "").partition(":")
+    if not name.strip() or (sep and not (count.isdigit() and int(count) > 0)):
+        raise SystemExit(f"--gpu {gpu!r} is not a GPU type: use a name such as L4, optionally with a count (L4:2)")
+
+
 def check_deployed(deployed: str | None, local: str | None = None) -> None:
     """Stop unless the deployed app runs this working tree's ``wavegen`` source."""
     local = local or source_hash()
+    if deployed == DEPLOYING:
+        raise SystemExit(f"the '{APP_NAME}' app is mid-deploy, or its last deploy failed: run `{DEPLOY_CMD}` "
+                         "and wait for it to finish")
     if deployed is None:
         raise SystemExit(f"the Modal app '{APP_NAME}' is not deployed yet: run `{DEPLOY_CMD}` once "
                          "(deploying is free; GPUs bill only while a job renders)")
