@@ -5,3 +5,4 @@ __pycache__/
 *.blend1
 .pytest_cache/
 .superpowers/
+*.egg-info/
