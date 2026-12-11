@@ -122,3 +122,15 @@ def math_floor_bays(f):
 def test_crt_window_needs_a_frame_to_sit_on():
     with pytest.raises(ValueError, match="relief"):
         _crt("plaza.crt_window.enabled=true", "plaza.facade.relief=0")
+
+def test_a_cantilever_too_shallow_for_its_lobby_is_refused_before_the_build():
+    from wavegen import layout
+    # 14 m deep: 2 x 2.5 m of inset plus 13 m of overhang leaves no room for the glass
+    cfg = config.load("rain_plaza", ["plaza.cantilever.lobby_overhang=13"])
+    with pytest.raises(ValueError, match="lobby_overhang"):
+        layout.check(cfg)
+
+
+def test_the_shipped_plaza_lobby_fits_under_its_cantilever():
+    from wavegen import layout
+    layout.check(config.load("rain_plaza"))
