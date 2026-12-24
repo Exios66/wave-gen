@@ -406,9 +406,13 @@ def add_caustics(mat, color, scale, strength, cycles, n_frames, wobble=0.0):
         sway.inputs["Detail"].default_value = 1.0
         nt.links.new(where, sway.inputs["Vector"])
         drive(nt, f'nodes["{sway.name}"].inputs["W"].default_value', circle_expr(0.6, 2 * cycles, n_frames, "sin"))
+        centred = nt.nodes.new("ShaderNodeVectorMath")
+        centred.operation = "SUBTRACT"
+        nt.links.new(sway.outputs["Color"], centred.inputs[0])
+        centred.inputs[1].default_value = (0.5,) * 3
         push = nt.nodes.new("ShaderNodeVectorMath")
         push.operation = "MULTIPLY_ADD"                     # position + (noise - 0.5) x 2 wobble
-        nt.links.new(sway.outputs["Color"], push.inputs[0])
+        nt.links.new(centred.outputs[0], push.inputs[0])
         push.inputs[1].default_value = (2 * wobble,) * 3
         nt.links.new(where, push.inputs[2])
         where = push.outputs[0]

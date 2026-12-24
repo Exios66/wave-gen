@@ -16,9 +16,9 @@ from . import glow
 from . import materials as M
 from . import thermae
 from ..frames import loop_frame_count
-from ..layout import Y0
+from ..layout import Y0, arch_rise
 from .util import (arch_profile, bevel, box, boolean_cut_collection, collection,
-                   cutter_collection_union, extruded_profile, look_at_matrix, obj_from_bmesh, smooth_shade)
+                   cutter_collection_union, extruded_profile, look_at_matrix, obj_from_bmesh, prism)
 
 
 
@@ -58,14 +58,6 @@ def _horseshoe(width: float, spring: float, band: float, segments: int = 24, cor
     return o + i
 
 
-def _rise(width: float, room: dict) -> float:
-    """How far an arch of ``width`` climbs above its spring line."""
-    if room.get("catenary"):
-        return room["catenary"] * width
-    rc = room.get("arch_corner_radius")
-    return width / 2 if rc is None else min(rc, width / 2)
-
-
 def _pier_outline(width: float, depth: float, segments: int = 16) -> list[tuple[float, float]]:
     """Plan outline of a pier: square back (+y), semicircular front facing the camera (-y)."""
     r = width / 2
@@ -77,20 +69,6 @@ def _pier_outline(width: float, depth: float, segments: int = 16) -> list[tuple[
     if depth / 2 - cy < 1e-9:  # minimum depth: the round front already ends on the back corners
         return front
     return front + [(r, depth / 2), (-r, depth / 2)]
-
-
-def _prism(name, outline, z0, z1, col, material):
-    """Vertical extrusion of a plan outline (local XY, counter-clockwise) between z0 and z1."""
-    bm = bmesh.new()
-    verts = [bm.verts.new((x, y, z0)) for x, y in outline]
-    face = bm.faces.new(verts)
-    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
-    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)],
-                        vec=(0, 0, z1 - z0))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = obj_from_bmesh(name, bm, col, material)
-    smooth_shade(obj)
-    return obj
 
 
 def _kerb_rects(px, py, c: float, nw: float = 0.0, nd: float = 0.0):
@@ -190,7 +168,7 @@ def build(cfg: dict) -> dict:
     def arch(wall: str, centre: float, width: float, pad: float = 0.35):
         rc = room.get("arch_corner_radius")               # None = round-topped; else a flat top with rounded corners
         cat = room.get("catenary")                        # or a hanging-chain arch
-        rise = _rise(width, room)
+        rise = arch_rise(width, room)
         spring = min(room["spring_height"], H - 0.6 - rise)
         # sconces line up at one height in every alcove, whatever the arch width
         lamp_z = cfg["lights"]["alcove_height"] * room["spring_height"]
@@ -228,7 +206,8 @@ def build(cfg: dict) -> dict:
         if room["imposts"]:
             thermae.imposts(f"{wall}.{centre:.1f}", width, spring, sw, sd, face, mats["plaster"])
         glow.neon_arch(cfg, wall, centre, face, into, sd, lambda o: arch_profile(
-            width + 2 * o, spring, corner_radius=None if rc is None else rc + o, catenary=cat), sw)
+            width + 2 * o, spring, corner_radius=None if rc is None else rc + o,
+            catenary=None if not cat else (cat * width + o) / (width + 2 * o)), sw)       # an even band, as the moulding's
         if wall == "back" and glow.sunset(cfg, centre, Y1 + T + ad, width / 2 + pad, top + 0.45):
             lamps = []                                       # the sun lights this alcove
         # two warm wall-washers per alcove: a small glowing dome + a light just in front, aimed back at the wall
@@ -286,7 +265,7 @@ def build(cfg: dict) -> dict:
         # a plaster screen across the alcove with a smaller arch in it, as in the clip's wide centre opening
         cx, w = _spread(W, room["back_arches"])[na["arch"]], room["back_arches"][na["arch"]]
         rc = room.get("arch_corner_radius")
-        rise = _rise(w, room)
+        rise = arch_rise(w, room)
         spring = min(room["spring_height"], H - 0.6 - rise)
         iw, half = w - 2 * na["inset"], w / 2 + back_pad
         irc = None if rc is None else max(rc - na["inset"], 0.0)
@@ -380,10 +359,10 @@ def build(cfg: dict) -> dict:
     if room["column"]:
         pr = room["pier"]
         (px, py), pw, pd = pr["xy"], pr["width"], pr["depth"]
-        pier = _prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["wall"])
+        pier = prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["wall"])
         pier.location = (px, py, 0.0)
         for name, z, grow, hh in (("base", 0.0, 0.1, 0.22), ("cap", H - 0.5, 0.14, 0.3)):
-            ring = _prism(f"Pier.{name}", _pier_outline(pw + 2 * grow, pd + grow), z, z + hh, col, mats["plaster"])
+            ring = prism(f"Pier.{name}", _pier_outline(pw + 2 * grow, pd + grow), z, z + hh, col, mats["plaster"])
             ring.location = (px, py + grow / 2, 0.0)
             bevel(ring, 0.04, 3)
         by = room["bay"]

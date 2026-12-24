@@ -366,7 +366,6 @@ def test_the_window_crt_stays_in_front_of_the_glass_with_its_foot_on_the_beam(ya
 
 
 def test_the_lobby_has_depth_and_a_light_strip_only_when_asked():
-    from wavegen.scene import build_scene
     off = ["plaza.facade.lobby_depth=0", "plaza.cantilever.strip.strength=0"]
     build_scene(config.load("rain_plaza", off))
     assert "Cantilever.strip" not in bpy.data.objects

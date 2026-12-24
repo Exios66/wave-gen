@@ -169,6 +169,20 @@ def smooth_shade(obj, angle=35.0):
         pass
 
 
+def prism(name, outline, z0, z1, col, material):
+    """Vertical extrusion of a plan outline (local XY, counter-clockwise) between z0 and z1."""
+    bm = bmesh.new()
+    verts = [bm.verts.new((x, y, z0)) for x, y in outline]
+    face = bm.faces.new(verts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)],
+                        vec=(0, 0, z1 - z0))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    obj = obj_from_bmesh(name, bm, col, material)
+    smooth_shade(obj)
+    return obj
+
+
 def look_at_matrix(loc, target) -> Matrix:
     d = Vector(target) - Vector(loc)
     rot = d.to_track_quat("-Z", "Y")

@@ -49,6 +49,13 @@ def test_loungers_need_gaps_between_columns_and_daybeds_need_floor_beyond_the_po
         layout.check(_cfg(*COLS, "room.lounge.daybeds=2", "pool.y=[1.4,21.5]"))
 
 
+def test_loungers_over_the_water_and_daybeds_in_a_wall_are_refused():
+    with pytest.raises(ValueError, match="lounger.*pool"):
+        layout.check(_cfg(*COLS, "room.colonnade.gap=0.95", "room.lounge.per_side=3"))
+    with pytest.raises(ValueError, match="daybed.*outside the room"):
+        layout.check(_cfg(*COLS, "room.lounge.daybeds=7"))
+
+
 def test_variants_keep_the_bathhouse_standing():
     base = _cfg(*COLS, "room.lounge.per_side=3", "room.lounge.daybeds=2", "room.glass_roof.enabled=true",
                 "room.ceiling_tray.inset=4.2")
@@ -139,6 +146,7 @@ def test_steps_lead_down_into_the_far_end_of_the_pool():
 
 def test_loungers_and_daybeds_rest_on_the_floor():
     _build(*COLS, "room.lounge.per_side=3", "room.lounge.daybeds=2")
+    assert all([m.type for m in o.modifiers] == ["BEVEL"] for o in _named("Lounger"))      # every one, not just the first
     assert len(_named("Lounger")) == 6 and len(_named("Daybed.")) == 2
     for o in _named("Lounger") + _named("Daybed."):
         lo, hi = _bounds([o])

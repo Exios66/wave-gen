@@ -162,5 +162,25 @@ def test_a_computer_staged_across_the_room_stays_in_frame_all_loop(preset):
         sc.frame_set(f)
         for a in (-half, half):
             for b in (-half, half):
-                u = world_to_camera_view(sc, sc.camera, Vector((x + a, y + b, z + half))).x
-                assert 0.0 < u < 0.99, f"frame {f}"
+                for h in (0.0, 2 * half):
+                    p = world_to_camera_view(sc, sc.camera, Vector((x + a, y + b, z + h)))
+                    assert 0.0 < p.x < 0.99 and 0.0 < p.y < 1.0 and p.z > 0, f"frame {f}"
+
+
+def test_steam_stays_off_the_dry_step_in_the_pools_corner():
+    cfg = _build("atmosphere.steam.density=0.2")
+    (nw, nd), px0, py1 = cfg["pool"]["notch"], cfg["pool"]["x"][0], cfg["pool"]["y"][1]
+    verts = [o.matrix_world @ v.co for o in _named("Steam") for v in o.data.vertices]
+    assert verts and not any(v.x < px0 + nw - 1e-3 and v.y > py1 - nd + 1e-3 for v in verts)
+
+
+def test_neon_follows_a_catenary_arch_at_an_even_distance():
+    cfg = _build('lights.neon.walls=["back"]', "room.catenary=0.8", "room.nested_arch=null")
+    ne, sur = cfg["lights"]["neon"], cfg["room"]["arch_surround"]["width"]
+    grow = sur + ne["offset"]
+    for tube in _named("Neon.back"):
+        us = [p.co.x for p in tube.data.splines[0].points]
+        w = max(us) - min(us) - 2 * grow
+        crown = max(p.co.z for p in tube.data.splines[0].points)
+        spring = min(cfg["room"]["spring_height"], cfg["room"]["height"] - 0.6 - 0.8 * w)
+        assert crown == pytest.approx(spring + 0.8 * w + grow, abs=0.03)

@@ -104,15 +104,17 @@ def refit_nature(old: dict, new: dict) -> None:
 
 def refit_sunset(old: dict, new: dict) -> None:
     """After ``config.mutate`` redrew the arches: stand the sun in the widest one, shrunk to fit it,
-    its lower edge as far above the floor as before."""
+    under its crown and between its sides, its lower edge as far above the floor as before."""
     sun, room = new["lights"]["sunset"], new["room"]
     if sun["arch"] is None:
         return
     arches = room["back_arches"]
     sun["arch"] = arches.index(max(arches))
     was = old["lights"]["sunset"]
-    sun["radius"] = round(min(was["radius"], _sunset_room(room, sun["arch"]) * 0.92), 3)
-    sun["height"] = was["height"] - was["radius"] + sun["radius"]
+    foot = was["height"] - was["radius"]
+    sun["radius"] = round(min(was["radius"], _sunset_room(room, sun["arch"]) * 0.92,
+                              (sunset_crown(room, sun["arch"]) - foot) * 0.49), 3)
+    sun["height"] = foot + sun["radius"]
 
 
 def refit_poolside(old: dict, new: dict) -> None:
@@ -137,11 +139,16 @@ def refit_poolside(old: dict, new: dict) -> None:
 
 
 def _keep_walkways(old: dict, new: dict) -> None:
-    """Fit the pool to the redrawn room with the old width of floor on every side of it."""
-    pool = old["pool"]
-    half0, half1 = old["room"]["width"] / 2, new["room"]["width"] / 2
-    new["pool"]["x"] = [pool["x"][0] + half0 - half1, pool["x"][1] + half1 - half0]
-    new["pool"]["y"] = [pool["y"][0], pool["y"][1] + new["room"]["depth"] - old["room"]["depth"]]
+    """Fit the pool to the redrawn room with the old width of floor on every side of it. A pool too
+    small to give up that much keeps its size instead, centred where it was."""
+    (px0, px1), (py0, py1) = old["pool"]["x"], old["pool"]["y"]
+    dw = (new["room"]["width"] - old["room"]["width"]) / 2
+    dd = new["room"]["depth"] - old["room"]["depth"]
+    if px1 - px0 + 2 * dw < min(2.0, px1 - px0):
+        dw = 0.0
+    if py1 - py0 + dd < min(2.0, py1 - py0):
+        dd = 0.0
+    new["pool"]["x"], new["pool"]["y"] = [px0 - dw, px1 + dw], [py0, py1 + dd]
 
 
 LOUNGER = (2.0, 0.7)                                         # length (across the walkway), width
@@ -188,9 +195,11 @@ def check_bathhouse(cfg: dict) -> None:
     if lo["per_side"] > max(0, co["per_side"] - 1):
         raise ValueError(f"room.lounge.per_side {lo['per_side']} is more than the gaps between "
                          f"{co['per_side']} columns a side")
-    for x, y in daybed_spots(cfg):
-        if pool_gap(cfg, x, y) < DAYBED_R or y + DAYBED_R > room_box(cfg)[3]:
-            raise ValueError("room.lounge.daybeds need more floor between the pool and the back wall")
+    for i, (x, y) in enumerate(lounger_spots(cfg)):
+        for end in (-LOUNGER[0] / 2, LOUNGER[0] / 2):        # its foot over the water, or its head in the wall
+            check_spot(cfg, f"room.lounge lounger {i}", x + end, y, 0.05)
+    for i, (x, y) in enumerate(daybed_spots(cfg)):
+        check_spot(cfg, f"room.lounge daybed {i}", x, y, DAYBED_R)
 
 
 def refit_colonnade(old: dict, new: dict) -> None:
@@ -227,6 +236,26 @@ def _sunset_room(room: dict, i: int) -> float:
     return room["back_arches"][i] / 2 - (na["inset"] if na and na["arch"] == i else 0.0)
 
 
+def arch_rise(width: float, room: dict) -> float:
+    """How far an arch of ``width`` climbs above its spring line."""
+    if room.get("catenary"):
+        return room["catenary"] * width
+    rc = room.get("arch_corner_radius")
+    return width / 2 if rc is None else min(rc, width / 2)
+
+
+def sunset_crown(room: dict, i: int) -> float:
+    """Height of the top of back arch ``i``, or of the nested arch if it has one."""
+    width, na = room["back_arches"][i], room.get("nested_arch")
+    rise = arch_rise(width, room)
+    spring = min(room["spring_height"], room["height"] - 0.6 - rise)
+    if not (na and na["arch"] == i):
+        return spring + rise
+    rc = room.get("arch_corner_radius")
+    inner = dict(room, arch_corner_radius=None if rc is None else max(rc - na["inset"], 0.0))
+    return spring - na["drop"] + arch_rise(width - 2 * na["inset"], inner)
+
+
 def check_sunset(cfg: dict) -> None:
     """The sunset disc has to fit inside the back arch it stands in (and inside the nested arch, if any)."""
     sun, room = cfg["lights"]["sunset"], cfg["room"]
@@ -238,6 +267,10 @@ def check_sunset(cfg: dict) -> None:
     half = _sunset_room(room, i)
     if sun["radius"] > half:
         raise ValueError(f"lights.sunset.radius {sun['radius']:g} m is wider than back arch {i} ({half:g} m half-width)")
+    crown = sunset_crown(room, i)
+    if sun["height"] + sun["radius"] > crown + 1e-6:
+        raise ValueError(f"lights.sunset reaches {sun['height'] + sun['radius']:g} m, over the crown of back arch {i} "
+                         f"({crown:g} m); lower or shrink it")
 
 
 NEON_WALLS = ("back", "left", "right")

@@ -169,8 +169,8 @@
     "alcove_fill": 80.0,
     "sunset": {
       "arch": 0,
-      "radius": 2.75,
-      "height": 2.75,
+      "radius": 2.4,
+      "height": 2.45,
       "strength": 1.35,
       "top": [
         1.0,

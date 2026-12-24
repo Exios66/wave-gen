@@ -10,7 +10,7 @@ import bpy
 from . import materials as M
 from ..frames import loop_frame_count
 from ..loop import cycles_for, periodic_expr
-from .util import look_at_matrix, box, collection, drive, obj_from_bmesh
+from .util import look_at_matrix, box, collection, drive, obj_from_bmesh, prism
 
 
 def build(cfg: dict, bounds) -> None:
@@ -55,10 +55,14 @@ def build(cfg: dict, bounds) -> None:
     if st["density"] > 0 and cfg.get("kind") != "plaza":
         z0 = pool["water_level"] + 0.01
         e = 0.02 - st["spread"]
-        steam = box("Steam", (pool["x"][0] + e, pool["y"][0] + e, z0),
-                    (pool["x"][1] - e, pool["y"][1] - e, z0 + st["height"]), col,
-                    M.steam("Steam", pal["haze"], st["density"], z0, st["height"], st["scale"], st["drift"],
-                            loop_frame_count(cfg)))
+        (x0, x1), (y0, y1) = (pool["x"][0] + e, pool["x"][1] - e), (pool["y"][0] + e, pool["y"][1] - e)
+        plan = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        if pool["notch"] and st["spread"] <= 0:              # not over the dry step in the far-left corner
+            nw, nd = pool["notch"]
+            plan[3:] = [(x0 + nw, y1), (x0 + nw, y1 - nd), (x0, y1 - nd)]
+        steam = prism("Steam", plan, z0, z0 + st["height"], col,
+                      M.steam("Steam", pal["haze"], st["density"], z0, st["height"], st["scale"], st["drift"],
+                              loop_frame_count(cfg)))
         steam.visible_shadow = False
 
     # dust motes: one shared mesh, many linked duplicates, driver-animated

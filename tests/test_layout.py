@@ -102,3 +102,25 @@ def test_variants_keep_a_poolside_computer_on_dry_floor_facing_its_way(name):
         assert v["computer"]["rotation_z"] == base["computer"]["rotation_z"]
         assert v["computer"]["location"][0] - x == pytest.approx(base["computer"]["location"][0] - base["desk"]["center"][0])
         assert not (v["room"]["column"] and not base["room"]["column"])
+
+
+def test_a_sunset_taller_than_its_arch_is_refused():
+    layout.check(config.load("lavender_hall"))
+    with pytest.raises(ValueError, match="sunset.*crown"):
+        layout.check(config.load("lavender_hall", ["lights.sunset.height=3.2"]))
+
+
+@pytest.mark.parametrize("name", ["poolrooms_dusk", "lavender_hall"])
+def test_variants_keep_the_sunset_under_the_crown_of_its_arch(name):
+    for seed in range(40):
+        v = config.mutate(config.load(name), seed)
+        sun = v["lights"]["sunset"]
+        assert sun["height"] + sun["radius"] <= layout.sunset_crown(v["room"], sun["arch"]) + 1e-6
+
+
+@pytest.mark.parametrize("pool", ["pool.x=[-0.5,0.5]", "pool.y=[1.4,2.4]"])
+def test_variants_never_turn_a_narrow_pool_inside_out(pool):
+    base = config.load("lavender_hall", [pool])
+    for seed in range(40):
+        v = config.mutate(base, seed)
+        assert v["pool"]["x"][1] - v["pool"]["x"][0] > 0.5 and v["pool"]["y"][1] - v["pool"]["y"][0] > 0.5, seed

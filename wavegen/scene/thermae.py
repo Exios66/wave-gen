@@ -271,12 +271,12 @@ def lounge(cfg: dict) -> None:
     cloth = M.plastic("Cushion", pal["cushion"], roughness=0.85)
     wood = M.plastic("Wicker", pal["wicker"], roughness=0.5)
     mid = sum(cfg["pool"]["x"]) / 2
-    mesh = None
+    first = None
     for i, (x, y) in enumerate(beds):
-        o = _lounger(cloth, wood, col) if mesh is None else bpy.data.objects.new("Lounger", mesh)
-        if mesh is None:
-            mesh = o.data
+        if first is None:
+            o = first = _lounger(cloth, wood, col)
         else:
+            o = first.copy()                                              # the same mesh and bevel
             col.objects.link(o)
         o.name = f"Lounger.{i}"
         o.location = (x, y, 0.0)
