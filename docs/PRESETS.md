@@ -17,7 +17,9 @@ poolrooms
 ├── poolrooms_night
 │   └── moonlit_conservatory
 │       └── moonlit_conservatory_doorway
-└── rose_natatorium
+├── rose_natatorium
+└── starlit_thermae
+    └── starlit_thermae_above
 rain_plaza
 ```
 
@@ -148,3 +150,23 @@ Rose natatorium: a steaming bath in blush plaster, seen from the water. Lilac po
 - Builds on `poolrooms` (lineage: rose_natatorium -> poolrooms)
 - Tags: pink, day, warm
 - Changes: palette (14), post (2), room (1), camera (5), computer (4), desk (3), pool (3), lights (7), render (5), atmosphere (3)
+
+## starlit_thermae
+
+![starlit_thermae](presets/starlit_thermae.jpg)
+
+Starlit thermae: a Roman bath at midnight. Marble columns lit from the floor march down a glowing turquoise pool, its ripples run over the stone, mist creeps between them, and a glass roof opens on the stars.
+
+- Builds on `poolrooms` (lineage: starlit_thermae -> poolrooms)
+- Tags: night, blue, marble, stars
+- Changes: render (5), palette (16), room (34), pool (17), computer (1), desk (1), lights (12), atmosphere (7), camera (6), post (3)
+
+## starlit_thermae_above
+
+![starlit_thermae_above](presets/starlit_thermae_above.jpg)
+
+Starlit thermae from above: the same bath seen from up under the glass roof, straight down the pool, its lamps and rippling water-light framed by the columns.
+
+- Builds on `starlit_thermae` (lineage: starlit_thermae_above -> starlit_thermae -> poolrooms)
+- Tags: night, blue, marble, symmetrical
+- Changes: camera (5)

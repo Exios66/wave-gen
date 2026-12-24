@@ -78,6 +78,8 @@ DEFAULTS: dict = {
         "column": None,                         # tree columns; None = plaster
         "lily_pad": [0.11, 0.3, 0.09],
         "lily_flower": [1.0, 0.72, 0.86],
+        "cushion": [0.75, 0.8, 0.82],           # loungers and daybeds
+        "wicker": [0.1, 0.07, 0.05],
         "icon": [[1.0, 0.45, 0.65], [1.0, 0.85, 0.35], [0.45, 1.0, 0.65],
                  [0.40, 0.75, 1.0], [0.75, 0.50, 1.0], [1.0, 0.60, 0.40]],
     },
@@ -110,6 +112,19 @@ DEFAULTS: dict = {
         # lit passage left of the pier; sconce_power > 0 adds a visible wall lamp on its back wall
         "bay": {"width": 2.2, "depth": 3.4, "height": 3.0, "wainscot": 1.9, "sconce_power": 0.0, "sconce_at": 0.5,
                 "sconce_height": None},   # sconce_at: 0..1 across the back wall; height None = alcove lamp height
+        # ---- the bathhouse kit (all off by default) ----
+        "marble": {"amount": 0.0, "scale": 0.55, "vein": [0.2, 0.3, 0.32]},   # veins in the plaster, ceiling and columns
+        "imposts": False,           # stepped stone capitals on the piers where each arch springs
+        # square marble columns down both sides of the pool; gap = pool edge to column centre (m).
+        # uplight: a lamp in the floor at each foot, washing up the shaft (power 0 = none)
+        "colonnade": {"per_side": 0, "size": 0.75, "gap": 1.6,
+                      "uplight": {"power": 0.0, "color": [0.35, 0.65, 1.0], "strength": 30.0}},
+        # the tray ceiling opens to a hipped glass roof under a twinkling night sky
+        "glass_roof": {"enabled": False, "rise": 2.4, "bay": 2.4, "bar": 0.08,
+                       "sky": [[0.03, 0.02, 0.32], [0.1, 0.07, 0.75]],    # overhead, near the horizon
+                       "sky_strength": 1.0, "stars": 0.5, "star_strength": 6.0,   # stars: share of the possible stars lit
+                       "moon_power": 0.0, "moon_color": [0.35, 0.4, 1.0]},        # soft light falling through it (W)
+        "lounge": {"per_side": 0, "daybeds": 0},   # sun loungers between the columns; round daybeds beyond the pool
     },
     "pool": {
         "x": [-2.6, 6.2],
@@ -118,6 +133,7 @@ DEFAULTS: dict = {
         "water_level": -0.10,
         "coping": 0.30,             # width of the raised tiled lip
         "kerb": {"height": 0.05, "pool_tile": False},   # lip height; pool_tile = clad it in the pool's tile
+        "steps": 0,                 # wide steps under water, down from the far end
         "notch": None,              # [width, depth] of a step filling the far-left corner; None = plain rectangle
         "wave_scale": 1.6,
         "wave_strength": 0.18,
@@ -126,7 +142,8 @@ DEFAULTS: dict = {
         # floor and lamps under water (lights.pool_lamps) throw water-light over the walls and ceiling
         "shimmer": 0.0,
         "shimmer_scale": 1.1,       # webs per metre on the surface
-        "caustics": {"scale": 1.8, "strength": 0.9, "color": [0.80, 1.0, 0.97]},   # light lines on the pool floor
+        # light lines on the pool floor; wobble > 0 bends their straight edges (m), as real water-light curves
+        "caustics": {"scale": 1.8, "strength": 0.9, "color": [0.80, 1.0, 0.97], "wobble": 0.0},
     },
     "computer": {
         "enabled": True,
@@ -244,7 +261,8 @@ DEFAULTS: dict = {
         "dust_strength": [1.0, 3.0],
         "dust_speed": 0.06,
         # warm-pool mist lying on the water, thinning to nothing at ``height`` metres; 0 = none
-        "steam": {"density": 0.0, "height": 0.7, "scale": 0.7, "drift": 0.5},
+        # spread: how far (m) it creeps over the floor around the pool
+        "steam": {"density": 0.0, "height": 0.7, "scale": 0.7, "drift": 0.5, "spread": 0.0},
     },
     "camera": {
         "location": [-0.5, -1.02, 1.05],
@@ -628,6 +646,7 @@ def mutate(cfg: dict, seed: int, strength: float = 1.0) -> dict:
         _mutate_plaza(c, rng, s)
     layout.refit_sunset(cfg, c)                 # the sun moves to the widest arch and shrinks to fit it
     layout.refit_poolside(cfg, c)               # a computer staged beyond the pool's near edge stays staged
+    layout.refit_colonnade(cfg, c)              # columns, pool and roof opening stay in line
     layout.refit_nature(cfg, c)                 # plants follow the new walls and pool
     return c
 

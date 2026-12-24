@@ -14,6 +14,7 @@ from mathutils import Matrix
 
 from . import glow
 from . import materials as M
+from . import thermae
 from ..frames import loop_frame_count
 from ..layout import Y0
 from .util import (arch_profile, bevel, box, boolean_cut_collection, collection,
@@ -120,8 +121,8 @@ def build(cfg: dict) -> dict:
         "kerb_tile": M.tiles("KerbTile", pal["pool_tile"], pal["grout"], room["tile_size"], room["grout_width"], 0.02, 0.08),
         "floor": M.tiles("FloorTile", pal.get("floor_tile") or pal["tile"], pal["grout"], room["floor_tile_size"], room["grout_width"],
                          pal["tile_jitter"], pattern=room.get("floor_pattern", "square")),
-        "plaster": M.plaster("Plaster", pal["plaster"]),
-        "ceiling": M.plaster("Ceiling", pal["ceiling"], 0.7),
+        "plaster": thermae.stone("Plaster", pal["plaster"], room["marble"]),
+        "ceiling": thermae.stone("Ceiling", pal["ceiling"], room["marble"], 0.7),
         "water": M.water("Water", pal["water"], pal["water_absorb"], pool["wave_scale"],
                          pool["wave_strength"], pool["wave_cycles"], loop_frame_count(cfg),
                          pool["shimmer"], pool["shimmer_scale"], pool["water_level"]),
@@ -137,11 +138,13 @@ def build(cfg: dict) -> dict:
         "halo": M.halo("SconceHalo", pal["warm_light"], cfg["lights"].get("halo_strength", 4.0)),
     }
     mats["wall"] = mats["wall"] or mats["plaster"]
+    if room["marble"]["amount"] > 0 and room["alcove_wainscot"] <= 0:
+        mats["alcove"] = mats["plaster"]                     # untiled alcoves are cut from the same stone
 
     ca = pool.get("caustics")
     if ca and ca["strength"] > 0:
         M.add_caustics(mats["pool_tile"], ca["color"], ca["scale"], ca["strength"], pool["wave_cycles"],
-                       loop_frame_count(cfg))
+                       loop_frame_count(cfg), ca.get("wobble", 0.0))
 
     # ---- floor (flat tiled pieces around the pool hole) -------------------
     px0, px1 = pool["x"]
@@ -172,6 +175,7 @@ def build(cfg: dict) -> dict:
     e = 0.004
     box("Water", (px0 + e, py0 + e, -depth + e), (px1 - e, py1 - e, pool["water_level"]), col, mats["water"])
     glow.pool_lamps(cfg)
+    thermae.pool_steps(cfg, mats["pool_tile"])
 
     # ---- walls --------------------------------------------------------------
     walls = {
@@ -221,6 +225,8 @@ def build(cfg: dict) -> dict:
         sur = extruded_profile(f"ArchSurround.{wall}.{centre:.1f}", _horseshoe(width, spring, sw, corner_radius=rc, catenary=cat), sd, col, face,
                                mats["plaster"])
         bevel(sur, min(0.035, sd * 0.3), 3, 30)
+        if room["imposts"]:
+            thermae.imposts(f"{wall}.{centre:.1f}", width, spring, sw, sd, face, mats["plaster"])
         glow.neon_arch(cfg, wall, centre, face, into, sd, lambda o: arch_profile(
             width + 2 * o, spring, corner_radius=None if rc is None else rc + o, catenary=cat), sw)
         if wall == "back" and glow.sunset(cfg, centre, Y1 + T + ad, width / 2 + pad, top + 0.45):
@@ -331,6 +337,15 @@ def build(cfg: dict) -> dict:
         (sx, sy), (sw_, sd_) = sky["center"], sky["size"]
         tray_cutters.append(box("SkylightCut", (sx - sw_ / 2, sy - sd_ / 2, H - 0.3),
                                 (sx + sw_ / 2, sy + sd_ / 2, H + steps * sh + 0.6), cut_col))
+    if room["glass_roof"]["enabled"]:              # the tray's top step opens to the glass roof
+        ins = tray["inset"] + (steps - 1) * 0.45
+        opening = (x0 + ins, x1 - ins, Y0 + ins + 1.0, Y1 - ins)
+        tray_cutters.append(box("RoofCut", (opening[0], opening[2], H - 0.2),
+                                (opening[1], opening[3], H + steps * sh + 0.6), cut_col))
+        thermae.glass_roof(cfg, opening, H + steps * sh + 0.3)
+        # sills under the archways: with a sky dome all round, it would glow up through the gaps in the floor
+        for i, (mn, mx) in enumerate((((x0 - T, Y0), (x0, Y1)), ((x1, Y0), (x1 + T, Y1)), ((x0, Y1), (x1, Y1 + T)))):
+            box(f"Floor.sill.{i}", (*mn, -0.01), (*mx, 0.0), col, mats["floor"], skip=("-x", "+x", "-y", "+y", "-z"))
     boolean_cut_collection(slab, cutter_collection_union("Cut.tray", tray_cutters, cut_col))
     bevel(slab, 0.03, 3, 30)
     ins = tray["inset"] + (steps - 1) * 0.45
@@ -415,6 +430,9 @@ def build(cfg: dict) -> dict:
             so.rotation_euler = look_at_matrix(so.location, lamp).to_euler()
             collection("Lights").objects.link(so)
             lights.append(so)
+
+    thermae.colonnade(cfg, mats["plaster"])
+    thermae.lounge(cfg)
 
     cut_col.hide_render = True
     return {"materials": mats, "lights": lights, "bounds": (x0, x1, Y0, Y1, H)}

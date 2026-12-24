@@ -139,3 +139,12 @@ def test_only_the_poolrooms_family_tiles_its_lower_walls():
     for name in ("catenary_nave", "lavender_hall", "palm_solarium", "rose_natatorium",
                  "lotus_court", "moonlit_conservatory"):
         assert config.load(name)["room"]["wall_wainscot"] == 0, name
+
+
+def test_the_starlit_thermae_seen_from_above_changes_only_the_camera():
+    cfg, twin = config.load("starlit_thermae"), config.load("starlit_thermae_above")
+    assert config.preset_info("starlit_thermae_above")["extends"] == "starlit_thermae"
+    assert twin["camera"]["location"][2] > 4 > cfg["camera"]["location"][2] and twin["camera"]["location"][0] == 0
+    twin.pop("camera"), cfg.pop("camera")
+    assert twin.pop("name") == "starlit_thermae_above" and cfg.pop("name") == "starlit_thermae"
+    assert twin == cfg

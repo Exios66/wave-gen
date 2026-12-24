@@ -133,10 +133,76 @@ def refit_poolside(old: dict, new: dict) -> None:
     dy = Y0 + new["room"]["depth"] - back - y if back < 4.0 else (y - Y0) * (sy - 1)
     new["desk"]["center"] = [x + dx, y + dy]
     new["computer"]["location"] = [comp["location"][0] + dx, comp["location"][1] + dy, comp["location"][2]]
-    # the walkways keep their width, so the desk stays on dry floor
+    _keep_walkways(old, new)                                 # so the desk stays on dry floor
+
+
+def _keep_walkways(old: dict, new: dict) -> None:
+    """Fit the pool to the redrawn room with the old width of floor on every side of it."""
+    pool = old["pool"]
     half0, half1 = old["room"]["width"] / 2, new["room"]["width"] / 2
     new["pool"]["x"] = [pool["x"][0] + half0 - half1, pool["x"][1] + half1 - half0]
     new["pool"]["y"] = [pool["y"][0], pool["y"][1] + new["room"]["depth"] - old["room"]["depth"]]
+
+
+LOUNGER = (2.0, 0.7)                                         # length (across the walkway), width
+DAYBED_R = 0.85
+
+
+def colonnade_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of every column: pairs either side of the pool, evenly spaced along it."""
+    co, (px0, px1), (py0, py1) = cfg["room"]["colonnade"], cfg["pool"]["x"], cfg["pool"]["y"]
+    n = int(co["per_side"])
+    return [(x, py0 + (py1 - py0) * (i + 0.5) / n) for x in (px0 - co["gap"], px1 + co["gap"]) for i in range(n)]
+
+
+def lounger_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of every sun lounger: one in each gap between columns, from the near end."""
+    n = int(cfg["room"]["lounge"]["per_side"])
+    if n <= 0:
+        return []
+    spots = colonnade_spots(cfg)
+    row = len(spots) // 2
+    return [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for side in (spots[:row], spots[row:])
+            for a, b in list(zip(side, side[1:]))[:n]]
+
+
+def daybed_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of the round daybeds: a row across the floor beyond the pool."""
+    n = int(cfg["room"]["lounge"]["daybeds"])
+    (px0, px1), py1 = cfg["pool"]["x"], cfg["pool"]["y"][1]
+    y = (py1 + cfg["pool"]["coping"] + room_box(cfg)[3]) / 2
+    step = 2 * DAYBED_R + 1.1
+    return [((px0 + px1) / 2 + (i - (n - 1) / 2) * step, y) for i in range(n)]
+
+
+def check_bathhouse(cfg: dict) -> None:
+    room = cfg["room"]
+    co, lo = room["colonnade"], room["lounge"]
+    foot = co["size"] * 0.7                                  # half the plinth, a little wider than the shaft
+    if co["per_side"] > 0:
+        if co["gap"] - foot < cfg["pool"]["coping"]:
+            raise ValueError(f"room.colonnade.gap {co['gap']:g} m stands the columns in the pool")
+        x0, x1, _, _ = room_box(cfg)
+        if any(not x0 + foot < x < x1 - foot for x, _ in colonnade_spots(cfg)):
+            raise ValueError(f"room.colonnade.gap {co['gap']:g} m stands the columns in a wall")
+    if lo["per_side"] > max(0, co["per_side"] - 1):
+        raise ValueError(f"room.lounge.per_side {lo['per_side']} is more than the gaps between "
+                         f"{co['per_side']} columns a side")
+    for x, y in daybed_spots(cfg):
+        if pool_gap(cfg, x, y) < DAYBED_R or y + DAYBED_R > room_box(cfg)[3]:
+            raise ValueError("room.lounge.daybeds need more floor between the pool and the back wall")
+
+
+def refit_colonnade(old: dict, new: dict) -> None:
+    """After ``config.mutate``: columns, pool edge and roof opening were lined up, so keep the walkways'
+    width, add no pier among the columns, and move the camera out or in with the walls."""
+    if old["room"]["colonnade"]["per_side"] <= 0:
+        return
+    _keep_walkways(old, new)
+    new["room"]["column"] = old["room"]["column"]
+    k = new["room"]["width"] / old["room"]["width"]
+    for key in ("location", "target"):
+        new["camera"][key] = [new["camera"][key][0] * k, *new["camera"][key][1:]]
 
 
 FLOOR_PATTERNS = ("square", "hex")
@@ -186,6 +252,7 @@ def check(cfg: dict) -> None:
         check_lobby(cfg)
     else:
         check_sunset(cfg)
+        check_bathhouse(cfg)
         bad = [w for w in cfg["lights"]["neon"]["walls"] if w not in NEON_WALLS]
         if bad:
             raise ValueError(f"unknown lights.neon.walls {bad} (have: {', '.join(NEON_WALLS)})")

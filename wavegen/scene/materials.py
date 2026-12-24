@@ -382,11 +382,12 @@ def _shimmer(nt, tint, amount, scale, cycles, n_frames, level):
     return out.outputs[0]
 
 
-def add_caustics(mat, color, scale, strength, cycles, n_frames):
+def add_caustics(mat, color, scale, strength, cycles, n_frames, wobble=0.0):
     """Bright rippling light lines on a pool basin (cheap stand-in for refractive caustics).
 
     A 4D Voronoi edge pattern in world space whose W walks a circle ``cycles`` times per
     loop, so the pattern drifts and returns exactly to its first state at the loop point.
+    ``wobble`` pushes the pattern about by up to that many metres, so its lines curve and swell.
     """
     nt = mat.node_tree
     p = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -396,7 +397,22 @@ def add_caustics(mat, color, scale, strength, cycles, n_frames):
     vor.voronoi_dimensions = "4D"
     vor.feature = "DISTANCE_TO_EDGE"
     vor.inputs["Scale"].default_value = scale
-    nt.links.new(geo.outputs["Position"], vor.inputs["Vector"])
+    where = geo.outputs["Position"]
+    if wobble > 0:
+        sway = nt.nodes.new("ShaderNodeTexNoise")
+        sway.name = "caustics.wobble"
+        sway.noise_dimensions = "4D"
+        sway.inputs["Scale"].default_value = scale * 1.1
+        sway.inputs["Detail"].default_value = 1.0
+        nt.links.new(where, sway.inputs["Vector"])
+        drive(nt, f'nodes["{sway.name}"].inputs["W"].default_value', circle_expr(0.6, 2 * cycles, n_frames, "sin"))
+        push = nt.nodes.new("ShaderNodeVectorMath")
+        push.operation = "MULTIPLY_ADD"                     # position + (noise - 0.5) x 2 wobble
+        nt.links.new(sway.outputs["Color"], push.inputs[0])
+        push.inputs[1].default_value = (2 * wobble,) * 3
+        nt.links.new(where, push.inputs[2])
+        where = push.outputs[0]
+    nt.links.new(where, vor.inputs["Vector"])
     drive(nt, f'nodes["{vor.name}"].inputs["W"].default_value', circle_expr(0.5, cycles, n_frames, "cos"))
     edge = nt.nodes.new("ShaderNodeMapRange")              # thin bright lines along the cell edges
     nt.links.new(vor.outputs["Distance"], edge.inputs["Value"])

@@ -54,7 +54,7 @@ def build(cfg: dict, bounds) -> None:
     st, pool = at["steam"], cfg["pool"]
     if st["density"] > 0 and cfg.get("kind") != "plaza":
         z0 = pool["water_level"] + 0.01
-        e = 0.02
+        e = 0.02 - st["spread"]
         steam = box("Steam", (pool["x"][0] + e, pool["y"][0] + e, z0),
                     (pool["x"][1] - e, pool["y"][1] - e, z0 + st["height"]), col,
                     M.steam("Steam", pal["haze"], st["density"], z0, st["height"], st["scale"], st["drift"],

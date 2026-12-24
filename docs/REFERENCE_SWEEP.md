@@ -119,6 +119,11 @@ already exist, the three nature rooms also as `*_doorway` views; see [`PRESETS.m
 - **Seeded parallels.** `wavegen variants --seeds …` already mutates any preset
   into near-relatives for a series.
 
+### The bathhouse kit (now built)
+- **Starlit Thermae** (`starlit_thermae`, `starlit_thermae_above`, done). A Roman bath at midnight
+  after two reference photos: a marble colonnade lit from the floor, cyan water-light on the stone, mist,
+  and a hipped glass roof under the stars; once from the pool's corner, once from above.
+
 ### Nature and biomimicry (the `nature` section, now built)
 - **Palm Solarium** (`palm_solarium`, done). Sun from beyond the far wall
   slants through a swaying leaf canopy as god rays (`nature.skylight.beams`)

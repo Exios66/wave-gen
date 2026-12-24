@@ -71,6 +71,8 @@ python -m wavegen still --set camera.lens=18 --set palette.water=[0.7,0.9,1.0] \
 | `lotus_court` | builds on `poolrooms_dusk`: a water garden after dark, glowing pink lotuses on a teal pool lit from within, ferns, honeycomb floor |
 | `moonlit_conservatory` | builds on `poolrooms_night`: pale moonbeams through the canopy onto glowing blue water, steam, amber lamps burning low |
 | `palm_solarium_doorway`, `lotus_court_doorway`, `moonlit_conservatory_doorway` | the same three rooms from the doorway: higher and looking down, so the water shows its floor and lily pads instead of mirroring the room (and, in the solarium, the sun's dapples on the pool floor) |
+| `starlit_thermae` | builds on `poolrooms`: a Roman bath at midnight, marble columns lit from the floor, a glowing turquoise pool, drifting mist, a glass roof under twinkling stars |
+| `starlit_thermae_above` | the same bath from up under the roof, straight down the pool |
 | `rain_plaza` | stands alone: a brutalist courtyard at blue hour, in rain; pink neon along the cantilever, amber lobbies, all mirrored in wet slabs |
 
 [`docs/PRESETS.md`](docs/PRESETS.md) shows every preset with a thumbnail and its family tree.
@@ -148,6 +150,11 @@ chord order, and the result is deterministic for a given seed.
   a slitted setting sun in a back alcove with its own dusk sky (`lights.sunset`), and lilies that
   glow from within (`nature.lily_pads.glow`). On the plaza, a line of light along the cantilever
   (`plaza.cantilever.strip`) and lobbies lit in pools (`plaza.facade.lobby_depth`).
+- **Bathhouse** (off unless a preset asks): a marble colonnade with a lamp in the floor at each foot
+  (`room.colonnade`, `room.marble`), stone capitals where the arches spring (`room.imposts`), a hipped
+  glass roof under a sky of twinkling stars (`room.glass_roof`), sun loungers and round daybeds
+  (`room.lounge`) and steps down into the pool (`pool.steps`). `pool.caustics.wobble` curves the light
+  lines on the pool floor; `atmosphere.steam.spread` lets the mist creep out over the floor.
 - **Atmosphere:** steam curling off the pool (`atmosphere.steam`), volumetric haze, drifting dust motes, a floating camera with independent look-at drift, and depth of field focused on the screen.
 - **Look:** AgX tone mapping, compositor bloom and lens dispersion, then an ffmpeg grade (lavender lift, halation, chroma shift, grain, vignette). An optional `crt_on_tv` mode adds the "filmed off a TV" look.
 - **Sound:** a detuned maj9 pad slowed ×0.975, FM glass bells, water lapping and drips, a 4.8 s room reverb, tape wow and hiss.
