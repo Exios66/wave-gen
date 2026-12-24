@@ -1,7 +1,7 @@
 {
   "name": "poolrooms_night",
   "extends": "poolrooms",
-  "description": "After hours: the cove dimmed, a deep blue room lit by the alcove lamps, a magenta neon accent and the CRT glow.",
+  "description": "After hours: neon arches burn pink and cyan in a deep indigo room, lamps glow under the water and throw its ripples up the walls, and steam lifts off the pool.",
   "tags": [
     "mood",
     "night",
@@ -10,44 +10,44 @@
   ],
   "palette": {
     "plaster": [
-      0.3,
-      0.45,
-      0.75
+      0.17,
+      0.2,
+      0.52
     ],
     "ceiling": [
-      0.15,
-      0.2,
-      0.5
+      0.12,
+      0.13,
+      0.4
     ],
     "world": [
       0.05,
-      0.08,
+      0.06,
       0.25
     ],
     "cool_light": [
-      0.35,
-      0.4,
+      0.3,
+      0.3,
       1.0
     ],
     "accent_light": [
       1.0,
-      0.25,
-      0.85
+      0.18,
+      0.72
     ],
     "warm_light": [
       1.0,
-      0.55,
-      0.3
+      0.46,
+      0.18
     ],
     "water": [
-      0.4,
-      0.75,
+      0.5,
+      0.85,
       1.0
     ],
     "water_absorb": [
-      0.15,
-      0.45,
-      0.85
+      0.3,
+      0.75,
+      0.95
     ],
     "haze": [
       0.6,
@@ -55,34 +55,100 @@
       1.0
     ],
     "screen_glow": [
+      0.03,
+      0.06,
+      0.3
+    ],
+    "tile": [
+      0.5,
+      0.52,
+      0.8
+    ],
+    "floor_tile": [
+      0.3,
+      0.3,
+      0.6
+    ],
+    "grout": [
+      0.12,
+      0.13,
+      0.25
+    ],
+    "pool_tile": [
       0.2,
-      0.45,
-      1.0
+      0.62,
+      0.8
+    ],
+    "desk": [
+      0.16,
+      0.12,
+      0.4
     ]
   },
   "lights": {
-    "cove_power": 500.0,
-    "world_strength": 0.15,
-    "accent_power": 1400.0,
-    "alcove_power": 220.0
+    "cove_power": 120.0,
+    "world_strength": 0.06,
+    "accent_power": 260.0,
+    "alcove_power": 120.0,
+    "alcove_fill": 50.0,
+    "pool_lamps": {
+      "power": 170.0,
+      "per_side": 5,
+      "colors": [
+        [
+          0.12,
+          0.75,
+          1.0
+        ],
+        [
+          0.12,
+          0.75,
+          1.0
+        ],
+        [
+          0.75,
+          0.15,
+          1.0
+        ]
+      ]
+    },
+    "neon": {
+      "walls": [
+        "back",
+        "right"
+      ],
+      "colors": [
+        [
+          1.0,
+          0.08,
+          0.5
+        ],
+        [
+          0.08,
+          0.65,
+          1.0
+        ]
+      ]
+    }
   },
   "atmosphere": {
-    "haze_density": 0.008,
+    "haze_density": 0.003,
     "dust_strength": [
-      2.0,
-      8.0
-    ]
-  },
-  "computer": {
-    "screen_strength": 3.0
+      1.0,
+      4.0
+    ],
+    "steam": {
+      "density": 0.25
+    }
   },
   "render": {
-    "exposure": -0.5,
+    "exposure": -0.3,
     "bloom": {
-      "threshold": 0.6,
-      "strength": 0.8,
-      "size": 0.75
-    }
+      "threshold": 1.2,
+      "strength": 0.7,
+      "size": 0.8
+    },
+    "look": "AgX - High Contrast"
   },
   "audio": {
     "tempo_slow": 0.94,
@@ -128,18 +194,15 @@
   },
   "post": {
     "pink_wash": {
-      "strength": 0.45,
-      "color": [
-        0.95,
-        0.55,
-        1.0
-      ]
-    }
+      "strength": 0.0
+    },
+    "diffusion": 0.05
   },
   "pool": {
-    "wave_strength": 0.16,
+    "wave_strength": 0.14,
     "caustics": {
-      "strength": 0.9
-    }
+      "strength": 0.15
+    },
+    "shimmer": 0.9
   }
 }

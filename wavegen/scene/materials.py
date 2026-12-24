@@ -279,12 +279,16 @@ def dark(name, color=(0.05, 0.05, 0.06), roughness=0.6):
     return mat
 
 
-def water(name, color, absorb, wave_scale, wave_strength, wave_cycles, n_frames):
+def water(name, color, absorb, wave_scale, wave_strength, wave_cycles, n_frames, shimmer=0.0,
+          shimmer_scale=1.1, level=0.0):
     """Transmissive water surface + absorption volume.
 
     The ripples evolve by moving the 4D noise around a circle in its (W, z)
     plane, ``wave_cycles`` times per loop, so the water returns exactly to its
     first state at the loop point without visibly sliding sideways.
+
+    ``shimmer`` gathers the light that crosses the surface (at height ``level``) into a moving
+    web, the way real ripples focus it.
     """
     mat, nt, out = _new(name)
     p = principled(nt, color, 0.015)
@@ -325,6 +329,8 @@ def water(name, color, absorb, wave_scale, wave_strength, wave_cycles, n_frames)
     lp = nt.nodes.new("ShaderNodeLightPath")
     clear = nt.nodes.new("ShaderNodeBsdfTransparent")
     clear.inputs["Color"].default_value = _rgb(absorb)
+    if shimmer > 0:
+        nt.links.new(_shimmer(nt, absorb, shimmer, shimmer_scale, wave_cycles, n_frames, level), clear.inputs["Color"])
     mix = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(lp.outputs["Is Shadow Ray"], mix.inputs["Fac"])
     nt.links.new(p.outputs[0], mix.inputs[1])
@@ -342,11 +348,46 @@ def water(name, color, absorb, wave_scale, wave_strength, wave_cycles, n_frames)
     return mat
 
 
-def add_caustics(mat, color, scale, strength, cycles, n_frames):
+def _shimmer(nt, tint, amount, scale, cycles, n_frames, level):
+    """Colour of the light let through the water's surface: ``tint`` gathered into soft bright webs.
+
+    Two folded noise fields that never quite agree make the lines swell, pinch and cross; both walk a
+    circle in W, so the web returns to its first state at the loop point. Only the surface has it: the
+    sides and floor of the water body let light through evenly."""
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    webs = []
+    for i, (name, k) in enumerate((("shimmer", 1.0), ("shimmer.b", 1.7))):
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.name = name
+        noise.noise_dimensions = "4D"
+        noise.inputs["Scale"].default_value = scale * k
+        noise.inputs["Detail"].default_value = 1.0
+        noise.inputs["Distortion"].default_value = 0.6
+        nt.links.new(geo.outputs["Position"], noise.inputs["Vector"])
+        drive(nt, f'nodes["{name}"].inputs["W"].default_value',
+              circle_expr(0.9, (2 + i) * cycles, n_frames, ("cos", "sin")[i]))
+        fold = _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", noise.outputs["Fac"], 0.5))
+        webs.append(_math(nt, "POWER", _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", fold, 5.0), clamp=True), 4.0))
+    web = _math(nt, "ADD", webs[0], _math(nt, "MULTIPLY", webs[1], 0.6))
+    # the web takes light from between its lines, so the total stays about the same
+    gain = _math(nt, "ADD", 1.0 - amount, _math(nt, "MULTIPLY", web, amount * 2.4))
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    top = _math(nt, "GREATER_THAN", sep.outputs["Z"], level - 0.01)
+    gain = _math(nt, "ADD", 1.0, _math(nt, "MULTIPLY", top, _math(nt, "SUBTRACT", gain, 1.0)))
+    out = nt.nodes.new("ShaderNodeVectorMath")
+    out.operation = "SCALE"
+    out.inputs[0].default_value = tint[:3]
+    nt.links.new(gain, out.inputs["Scale"])
+    return out.outputs[0]
+
+
+def add_caustics(mat, color, scale, strength, cycles, n_frames, wobble=0.0):
     """Bright rippling light lines on a pool basin (cheap stand-in for refractive caustics).
 
     A 4D Voronoi edge pattern in world space whose W walks a circle ``cycles`` times per
     loop, so the pattern drifts and returns exactly to its first state at the loop point.
+    ``wobble`` pushes the pattern about by up to that many metres, so its lines curve and swell.
     """
     nt = mat.node_tree
     p = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -356,7 +397,26 @@ def add_caustics(mat, color, scale, strength, cycles, n_frames):
     vor.voronoi_dimensions = "4D"
     vor.feature = "DISTANCE_TO_EDGE"
     vor.inputs["Scale"].default_value = scale
-    nt.links.new(geo.outputs["Position"], vor.inputs["Vector"])
+    where = geo.outputs["Position"]
+    if wobble > 0:
+        sway = nt.nodes.new("ShaderNodeTexNoise")
+        sway.name = "caustics.wobble"
+        sway.noise_dimensions = "4D"
+        sway.inputs["Scale"].default_value = scale * 1.1
+        sway.inputs["Detail"].default_value = 1.0
+        nt.links.new(where, sway.inputs["Vector"])
+        drive(nt, f'nodes["{sway.name}"].inputs["W"].default_value', circle_expr(0.6, 2 * cycles, n_frames, "sin"))
+        centred = nt.nodes.new("ShaderNodeVectorMath")
+        centred.operation = "SUBTRACT"
+        nt.links.new(sway.outputs["Color"], centred.inputs[0])
+        centred.inputs[1].default_value = (0.5,) * 3
+        push = nt.nodes.new("ShaderNodeVectorMath")
+        push.operation = "MULTIPLY_ADD"                     # position + (noise - 0.5) x 2 wobble
+        nt.links.new(centred.outputs[0], push.inputs[0])
+        push.inputs[1].default_value = (2 * wobble,) * 3
+        nt.links.new(where, push.inputs[2])
+        where = push.outputs[0]
+    nt.links.new(where, vor.inputs["Vector"])
     drive(nt, f'nodes["{vor.name}"].inputs["W"].default_value', circle_expr(0.5, cycles, n_frames, "cos"))
     edge = nt.nodes.new("ShaderNodeMapRange")              # thin bright lines along the cell edges
     nt.links.new(vor.outputs["Distance"], edge.inputs["Value"])
@@ -423,5 +483,93 @@ def volume_haze(name, color, density, anisotropy):
     v.inputs["Color"].default_value = _rgb(color)
     v.inputs["Density"].default_value = density
     v.inputs["Anisotropy"].default_value = anisotropy
+    nt.links.new(v.outputs[0], out.inputs["Volume"])
+    return mat
+
+
+def sunset(name, top, bottom, strength, slits):
+    """A setting sun on a disc of unit radius (local x, y): ``top`` melts into ``bottom``, and dark slits
+    cut the lower half, wider toward the horizon; the slits are clear."""
+    mat, nt, out = _new(name)
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(coord.outputs["Object"], sep.inputs[0])
+    y = sep.outputs["Y"]
+    grad = nt.nodes.new("ShaderNodeMix")
+    grad.data_type = "RGBA"
+    grad.inputs["A"].default_value, grad.inputs["B"].default_value = _rgb(bottom), _rgb(top)
+    fade = nt.nodes.new("ShaderNodeMapRange")
+    fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = -0.75, 0.8
+    nt.links.new(y, fade.inputs["Value"])
+    nt.links.new(fade.outputs[0], grad.inputs["Factor"])
+    e = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(grad.outputs["Result"], e.inputs["Color"])
+    e.inputs["Strength"].default_value = strength
+    if slits <= 0:
+        nt.links.new(e.outputs[0], out.inputs["Surface"])
+        return mat
+    # depth below the slit line, 0 at y = 0.1 to 1 at the bottom; a slit where fract(depth * n) < its width
+    d = _math(nt, "DIVIDE", _math(nt, "SUBTRACT", 0.1, y), 1.1)
+    cut = _math(nt, "LESS_THAN", _math(nt, "FRACT", _math(nt, "MULTIPLY", d, slits + 0.4)),
+                _math(nt, "ADD", 0.08, _math(nt, "MULTIPLY", d, 0.5)))
+    cut = _math(nt, "MULTIPLY", cut, _math(nt, "GREATER_THAN", d, 0.0))
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(cut, mix.inputs["Fac"])
+    nt.links.new(e.outputs[0], mix.inputs[1])
+    nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def sky_gradient(name, high, low, height):
+    """A glowing dusk sky: ``low`` at the floor melting into ``high`` at ``height``."""
+    mat, nt, out = _new(name)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    t = nt.nodes.new("ShaderNodeMapRange")
+    t.interpolation_type = "SMOOTHSTEP"
+    t.inputs["From Max"].default_value = height
+    nt.links.new(sep.outputs["Z"], t.inputs["Value"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value, mix.inputs["B"].default_value = _rgb(low), _rgb(high)
+    nt.links.new(t.outputs[0], mix.inputs["Factor"])
+    e = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(mix.outputs["Result"], e.inputs["Color"])
+    nt.links.new(e.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def steam(name, color, density, z0, height, scale, drift, n_frames):
+    """Mist lying on the water: patchy, densest at ``z0`` and gone ``height`` above it. The patches
+    travel round a circle of ``drift`` metres once per loop, so they wander and come back."""
+    mat, nt, out = _new(name)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.name = "drift"
+    nt.links.new(geo.outputs["Position"], mapping.inputs["Vector"])
+    for axis, idx in (("sin", 0), ("cos", 1)):
+        drive(nt, 'nodes["drift"].inputs["Location"].default_value', circle_expr(drift, 1, n_frames, axis), idx)
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.name = "wisps"
+    noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 3.0
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    drive(nt, 'nodes["wisps"].inputs["W"].default_value', circle_expr(0.5, 1, n_frames, "cos"))
+    patch = nt.nodes.new("ShaderNodeMapRange")
+    patch.interpolation_type = "SMOOTHSTEP"
+    patch.inputs["From Min"].default_value, patch.inputs["From Max"].default_value = 0.38, 0.72
+    nt.links.new(noise.outputs["Fac"], patch.inputs["Value"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], sep.inputs[0])
+    thin = _math(nt, "SUBTRACT", 1.0, _math(nt, "DIVIDE", _math(nt, "SUBTRACT", sep.outputs["Z"], z0), height), clamp=True)
+    v = nt.nodes.new("ShaderNodeVolumePrincipled")
+    v.inputs["Color"].default_value = _rgb(color)
+    v.inputs["Anisotropy"].default_value = 0.3
+    nt.links.new(_math(nt, "MULTIPLY", _math(nt, "MULTIPLY", patch.outputs[0], _math(nt, "POWER", thin, 2.0)), density),
+                 v.inputs["Density"])
     nt.links.new(v.outputs[0], out.inputs["Volume"])
     return mat

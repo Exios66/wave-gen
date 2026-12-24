@@ -1,7 +1,7 @@
 {
   "name": "rose_natatorium",
   "extends": "poolrooms",
-  "description": "Rose natatorium: blush plaster, cream tile, peach lamps and lilac water; the pink end of the reference's palette taken room-wide.",
+  "description": "Rose natatorium: a steaming bath in blush plaster, seen from the water. Lilac pool lit from below, warm lamps melting into the mist, the CRT waiting at the far side.",
   "tags": [
     "pink",
     "day",
@@ -9,62 +9,173 @@
   ],
   "palette": {
     "tile": [
-      0.96,
-      0.92,
-      0.84
-    ],
-    "floor_tile": [
-      0.94,
-      0.84,
-      0.86
-    ],
-    "plaster": [
-      0.92,
-      0.7,
-      0.76
-    ],
-    "ceiling": [
       0.95,
-      0.78,
-      0.84
-    ],
-    "pool_tile": [
-      0.78,
-      0.72,
+      0.9,
       0.88
     ],
+    "floor_tile": [
+      0.86,
+      0.72,
+      0.74
+    ],
+    "plaster": [
+      0.9,
+      0.6,
+      0.66
+    ],
+    "ceiling": [
+      0.82,
+      0.62,
+      0.72
+    ],
+    "pool_tile": [
+      0.5,
+      0.62,
+      0.8
+    ],
     "water": [
-      0.8,
-      0.78,
-      0.98
+      0.85,
+      0.92,
+      1.0
     ],
     "water_absorb": [
-      0.72,
-      0.64,
-      0.92
+      0.62,
+      0.74,
+      0.95
     ],
     "warm_light": [
       1.0,
-      0.72,
-      0.52
+      0.55,
+      0.3
     ],
     "cool_light": [
-      1.0,
-      0.8,
-      0.88
+      0.86,
+      0.72,
+      1.0
     ],
     "beige": [
       0.88,
       0.74,
       0.62
+    ],
+    "grout": [
+      0.62,
+      0.5,
+      0.54
+    ],
+    "world": [
+      0.6,
+      0.3,
+      0.35
+    ],
+    "haze": [
+      1.0,
+      0.92,
+      0.95
+    ],
+    "desk": [
+      0.9,
+      0.7,
+      0.68
     ]
   },
   "post": {
     "pink_wash": {
-      "strength": 0.4
-    }
+      "strength": 0.0
+    },
+    "diffusion": 0.06
   },
   "room": {
     "wall_wainscot": 0.0
+  },
+  "camera": {
+    "location": [
+      -0.6,
+      4.4,
+      0.6
+    ],
+    "target": [
+      4.95,
+      14.0,
+      1.35
+    ],
+    "lens": 24.0,
+    "sweep": {
+      "amplitude": [
+        0.3,
+        0.2,
+        0.0
+      ],
+      "target_amplitude": [
+        -0.55,
+        0.0,
+        0.1
+      ]
+    }
+  },
+  "computer": {
+    "location": [
+      7.2,
+      9.6,
+      0.42
+    ],
+    "rotation_z": -55.0,
+    "scale": 2.6,
+    "keyboard": {
+      "enabled": false
+    }
+  },
+  "desk": {
+    "size": [
+      1.15,
+      1.15,
+      0.06
+    ],
+    "top": 0.42,
+    "center": [
+      7.25,
+      9.6
+    ]
+  },
+  "pool": {
+    "shimmer": 0.8,
+    "wave_strength": 0.12,
+    "caustics": {
+      "strength": 0.15
+    }
+  },
+  "lights": {
+    "cove_power": 1100.0,
+    "world_strength": 0.12,
+    "accent_power": 0.0,
+    "alcove_power": 170.0,
+    "alcove_fill": 90.0,
+    "pool_lamps": {
+      "power": 110.0,
+      "per_side": 4,
+      "colors": [
+        [
+          0.5,
+          0.65,
+          1.0
+        ]
+      ]
+    }
+  },
+  "render": {
+    "exposure": -0.95,
+    "look": "AgX - High Contrast",
+    "bloom": {
+      "threshold": 1.6,
+      "strength": 0.8,
+      "size": 0.85
+    }
+  },
+  "atmosphere": {
+    "haze_density": 0.003,
+    "steam": {
+      "density": 0.55,
+      "height": 0.8
+    }
   }
 }

@@ -12,11 +12,13 @@ import bmesh
 import bpy
 from mathutils import Matrix
 
+from . import glow
 from . import materials as M
+from . import thermae
 from ..frames import loop_frame_count
-from ..layout import Y0
+from ..layout import Y0, arch_rise
 from .util import (arch_profile, bevel, box, boolean_cut_collection, collection,
-                   cutter_collection_union, extruded_profile, look_at_matrix, obj_from_bmesh, smooth_shade)
+                   cutter_collection_union, extruded_profile, look_at_matrix, obj_from_bmesh, prism)
 
 
 
@@ -56,14 +58,6 @@ def _horseshoe(width: float, spring: float, band: float, segments: int = 24, cor
     return o + i
 
 
-def _rise(width: float, room: dict) -> float:
-    """How far an arch of ``width`` climbs above its spring line."""
-    if room.get("catenary"):
-        return room["catenary"] * width
-    rc = room.get("arch_corner_radius")
-    return width / 2 if rc is None else min(rc, width / 2)
-
-
 def _pier_outline(width: float, depth: float, segments: int = 16) -> list[tuple[float, float]]:
     """Plan outline of a pier: square back (+y), semicircular front facing the camera (-y)."""
     r = width / 2
@@ -75,20 +69,6 @@ def _pier_outline(width: float, depth: float, segments: int = 16) -> list[tuple[
     if depth / 2 - cy < 1e-9:  # minimum depth: the round front already ends on the back corners
         return front
     return front + [(r, depth / 2), (-r, depth / 2)]
-
-
-def _prism(name, outline, z0, z1, col, material):
-    """Vertical extrusion of a plan outline (local XY, counter-clockwise) between z0 and z1."""
-    bm = bmesh.new()
-    verts = [bm.verts.new((x, y, z0)) for x, y in outline]
-    face = bm.faces.new(verts)
-    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
-    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)],
-                        vec=(0, 0, z1 - z0))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    obj = obj_from_bmesh(name, bm, col, material)
-    smooth_shade(obj)
-    return obj
 
 
 def _kerb_rects(px, py, c: float, nw: float = 0.0, nd: float = 0.0):
@@ -119,10 +99,11 @@ def build(cfg: dict) -> dict:
         "kerb_tile": M.tiles("KerbTile", pal["pool_tile"], pal["grout"], room["tile_size"], room["grout_width"], 0.02, 0.08),
         "floor": M.tiles("FloorTile", pal.get("floor_tile") or pal["tile"], pal["grout"], room["floor_tile_size"], room["grout_width"],
                          pal["tile_jitter"], pattern=room.get("floor_pattern", "square")),
-        "plaster": M.plaster("Plaster", pal["plaster"]),
-        "ceiling": M.plaster("Ceiling", pal["ceiling"], 0.7),
+        "plaster": thermae.stone("Plaster", pal["plaster"], room["marble"]),
+        "ceiling": thermae.stone("Ceiling", pal["ceiling"], room["marble"], 0.7),
         "water": M.water("Water", pal["water"], pal["water_absorb"], pool["wave_scale"],
-                         pool["wave_strength"], pool["wave_cycles"], loop_frame_count(cfg)),
+                         pool["wave_strength"], pool["wave_cycles"], loop_frame_count(cfg),
+                         pool["shimmer"], pool["shimmer_scale"], pool["water_level"]),
         "alcove": M.wainscot("AlcoveTile", pal.get("alcove_tile", pal["tile"]), pal.get("alcove_grout", pal["grout"]),
                              pal.get("alcove_plaster", pal["plaster"]), room.get("alcove_tile_size") or room["tile_size"],
                              room["grout_width"],
@@ -135,11 +116,13 @@ def build(cfg: dict) -> dict:
         "halo": M.halo("SconceHalo", pal["warm_light"], cfg["lights"].get("halo_strength", 4.0)),
     }
     mats["wall"] = mats["wall"] or mats["plaster"]
+    if room["marble"]["amount"] > 0 and room["alcove_wainscot"] <= 0:
+        mats["alcove"] = mats["plaster"]                     # untiled alcoves are cut from the same stone
 
     ca = pool.get("caustics")
     if ca and ca["strength"] > 0:
         M.add_caustics(mats["pool_tile"], ca["color"], ca["scale"], ca["strength"], pool["wave_cycles"],
-                       loop_frame_count(cfg))
+                       loop_frame_count(cfg), ca.get("wobble", 0.0))
 
     # ---- floor (flat tiled pieces around the pool hole) -------------------
     px0, px1 = pool["x"]
@@ -169,6 +152,8 @@ def build(cfg: dict) -> dict:
         bevel(lip, 0.018, 3)
     e = 0.004
     box("Water", (px0 + e, py0 + e, -depth + e), (px1 - e, py1 - e, pool["water_level"]), col, mats["water"])
+    glow.pool_lamps(cfg)
+    thermae.pool_steps(cfg, mats["pool_tile"])
 
     # ---- walls --------------------------------------------------------------
     walls = {
@@ -183,7 +168,7 @@ def build(cfg: dict) -> dict:
     def arch(wall: str, centre: float, width: float, pad: float = 0.35):
         rc = room.get("arch_corner_radius")               # None = round-topped; else a flat top with rounded corners
         cat = room.get("catenary")                        # or a hanging-chain arch
-        rise = _rise(width, room)
+        rise = arch_rise(width, room)
         spring = min(room["spring_height"], H - 0.6 - rise)
         # sconces line up at one height in every alcove, whatever the arch width
         lamp_z = cfg["lights"]["alcove_height"] * room["spring_height"]
@@ -218,6 +203,13 @@ def build(cfg: dict) -> dict:
         sur = extruded_profile(f"ArchSurround.{wall}.{centre:.1f}", _horseshoe(width, spring, sw, corner_radius=rc, catenary=cat), sd, col, face,
                                mats["plaster"])
         bevel(sur, min(0.035, sd * 0.3), 3, 30)
+        if room["imposts"]:
+            thermae.imposts(f"{wall}.{centre:.1f}", width, spring, sw, sd, face, mats["plaster"])
+        glow.neon_arch(cfg, wall, centre, face, into, sd, lambda o: arch_profile(
+            width + 2 * o, spring, corner_radius=None if rc is None else rc + o,
+            catenary=None if not cat else (cat * width + o) / (width + 2 * o)), sw)       # an even band, as the moulding's
+        if wall == "back" and glow.sunset(cfg, centre, Y1 + T + ad, width / 2 + pad, top + 0.45):
+            lamps = []                                       # the sun lights this alcove
         # two warm wall-washers per alcove: a small glowing dome + a light just in front, aimed back at the wall
         li = cfg["lights"]
         kind = li.get("alcove_type", "SPOT")
@@ -252,6 +244,8 @@ def build(cfg: dict) -> dict:
             lo.rotation_euler = look_at_matrix(lo.location, lamp).to_euler()
             collection("Lights").objects.link(lo)
             lights.append(lo)
+        if not lamps:
+            return cutter
         # soft warm fill so the whole alcove glows gold, not just the halo
         F = bpy.data.lights.new(f"AlcoveFill.{wall}.{centre:.1f}", "POINT")
         F.energy = li.get("alcove_fill", 0.0)
@@ -271,7 +265,7 @@ def build(cfg: dict) -> dict:
         # a plaster screen across the alcove with a smaller arch in it, as in the clip's wide centre opening
         cx, w = _spread(W, room["back_arches"])[na["arch"]], room["back_arches"][na["arch"]]
         rc = room.get("arch_corner_radius")
-        rise = _rise(w, room)
+        rise = arch_rise(w, room)
         spring = min(room["spring_height"], H - 0.6 - rise)
         iw, half = w - 2 * na["inset"], w / 2 + back_pad
         irc = None if rc is None else max(rc - na["inset"], 0.0)
@@ -322,6 +316,15 @@ def build(cfg: dict) -> dict:
         (sx, sy), (sw_, sd_) = sky["center"], sky["size"]
         tray_cutters.append(box("SkylightCut", (sx - sw_ / 2, sy - sd_ / 2, H - 0.3),
                                 (sx + sw_ / 2, sy + sd_ / 2, H + steps * sh + 0.6), cut_col))
+    if room["glass_roof"]["enabled"]:              # the tray's top step opens to the glass roof
+        ins = tray["inset"] + (steps - 1) * 0.45
+        opening = (x0 + ins, x1 - ins, Y0 + ins + 1.0, Y1 - ins)
+        tray_cutters.append(box("RoofCut", (opening[0], opening[2], H - 0.2),
+                                (opening[1], opening[3], H + steps * sh + 0.6), cut_col))
+        thermae.glass_roof(cfg, opening, H + steps * sh + 0.3)
+        # sills under the archways: with a sky dome all round, it would glow up through the gaps in the floor
+        for i, (mn, mx) in enumerate((((x0 - T, Y0), (x0, Y1)), ((x1, Y0), (x1 + T, Y1)), ((x0, Y1), (x1, Y1 + T)))):
+            box(f"Floor.sill.{i}", (*mn, -0.01), (*mx, 0.0), col, mats["floor"], skip=("-x", "+x", "-y", "+y", "-z"))
     boolean_cut_collection(slab, cutter_collection_union("Cut.tray", tray_cutters, cut_col))
     bevel(slab, 0.03, 3, 30)
     ins = tray["inset"] + (steps - 1) * 0.45
@@ -356,10 +359,10 @@ def build(cfg: dict) -> dict:
     if room["column"]:
         pr = room["pier"]
         (px, py), pw, pd = pr["xy"], pr["width"], pr["depth"]
-        pier = _prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["wall"])
+        pier = prism("Pier", _pier_outline(pw, pd), 0.0, H, col, mats["wall"])
         pier.location = (px, py, 0.0)
         for name, z, grow, hh in (("base", 0.0, 0.1, 0.22), ("cap", H - 0.5, 0.14, 0.3)):
-            ring = _prism(f"Pier.{name}", _pier_outline(pw + 2 * grow, pd + grow), z, z + hh, col, mats["plaster"])
+            ring = prism(f"Pier.{name}", _pier_outline(pw + 2 * grow, pd + grow), z, z + hh, col, mats["plaster"])
             ring.location = (px, py + grow / 2, 0.0)
             bevel(ring, 0.04, 3)
         by = room["bay"]
@@ -406,6 +409,9 @@ def build(cfg: dict) -> dict:
             so.rotation_euler = look_at_matrix(so.location, lamp).to_euler()
             collection("Lights").objects.link(so)
             lights.append(so)
+
+    thermae.colonnade(cfg, mats["plaster"])
+    thermae.lounge(cfg)
 
     cut_col.hide_render = True
     return {"materials": mats, "lights": lights, "bounds": (x0, x1, Y0, Y1, H)}

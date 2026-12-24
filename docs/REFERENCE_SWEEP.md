@@ -104,8 +104,9 @@ Each is a preset: a JSON file of overrides on `wavegen/config.py`. Presets
 already exist, the three nature rooms also as `*_doorway` views; see [`PRESETS.md`](PRESETS.md) for thumbnails.
 
 ### Possible today, with config values only
-- **Rose Natatorium** (`rose_natatorium`, done). Blush plaster, cream tile, peach
-  lamps, lilac water. The pink end of the reference's palette taken room-wide.
+- **Rose Natatorium** (`rose_natatorium`, done). The pink end of the
+  reference's palette taken room-wide: a steaming bath in blush plaster, seen from
+  the water, the lilac pool lit from below.
 - **Midnight Lap Pool.** Indigo walls, dim cove, strong warm alcoves and a
   bright CRT; the screen becomes the main light. Extends `poolrooms_night`.
 - **Long Gallery.** A narrow, deep room (`room.width` 9, `room.depth` 40) with
@@ -113,16 +114,21 @@ already exist, the three nature rooms also as `*_doorway` views; see [`PRESETS.m
   shot.
 - **Mint Bathhouse.** Seafoam plaster, white tile, pale gold lamps, low ceiling
   with a deeper tray. A 1930s public-bath feel.
-- **Lavender Hall** (`lavender_hall`, done). High ceiling, a single very wide back arch, violet cove
-  light and purple accent, matched to the WAVE GEN emblem palette.
+- **Lavender Hall** (`lavender_hall`, done). High ceiling and a single very wide back
+  arch, where a giant CRT stands before the WAVE GEN emblem's banded sun.
 - **Seeded parallels.** `wavegen variants --seeds …` already mutates any preset
   into near-relatives for a series.
+
+### The bathhouse kit (now built)
+- **Starlit Thermae** (`starlit_thermae`, `starlit_thermae_above`, done). A Roman bath at midnight
+  after two reference photos: a marble colonnade lit from the floor, cyan water-light on the stone, mist,
+  and a hipped glass roof under the stars; once from the pool's corner, once from above.
 
 ### Nature and biomimicry (the `nature` section, now built)
 - **Palm Solarium** (`palm_solarium`, done). Sun from beyond the far wall
   slants through a swaying leaf canopy as god rays (`nature.skylight.beams`)
   and dapples the walls and water; areca palms and ferns, lily pads on
-  sea-green water. `palm_solarium_doorway` stands the camera back in the
+  emerald water. `palm_solarium_doorway` stands the camera back in the
   doorway, higher and looking down, so the water shows its floor and the
   sun's dapples on it instead of mirroring the room.
 - **Catenary Nave** (`catenary_nave`, done). Gaudí's poolroom: hanging-chain

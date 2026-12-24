@@ -1,7 +1,7 @@
 {
   "name": "catenary_nave",
   "extends": "poolrooms",
-  "description": "Catenary nave: Gaudi's poolroom. Hanging-chain arches, tree columns branching into the ceiling, a honeycomb floor, warm sandstone and teal tile, sun dappling through the canopy.",
+  "description": "Catenary nave: Gaudi's poolroom. Hanging-chain arches and branching tree columns in warm sandstone, over an emerald pool lit from within that ripples its light up the vaults.",
   "tags": [
     "nature",
     "biomimicry",
@@ -16,14 +16,14 @@
       0.88
     ],
     "floor_tile": [
-      0.9,
-      0.84,
-      0.74
+      0.72,
+      0.55,
+      0.38
     ],
     "alcove_tile": [
-      0.3,
-      0.62,
-      0.66
+      0.05,
+      0.36,
+      0.4
     ],
     "alcove_plaster": [
       0.95,
@@ -31,19 +31,19 @@
       0.7
     ],
     "plaster": [
-      0.93,
       0.82,
-      0.66
+      0.58,
+      0.42
     ],
     "ceiling": [
-      0.96,
-      0.88,
-      0.74
+      0.8,
+      0.58,
+      0.46
     ],
     "pool_tile": [
-      0.08,
-      0.5,
-      0.55
+      0.03,
+      0.36,
+      0.42
     ],
     "water": [
       0.4,
@@ -51,19 +51,19 @@
       0.85
     ],
     "water_absorb": [
-      0.15,
+      0.12,
       0.6,
-      0.62
+      0.6
     ],
     "cool_light": [
       1.0,
-      0.86,
-      0.66
+      0.8,
+      0.62
     ],
     "world": [
-      0.85,
-      0.8,
-      0.7
+      0.5,
+      0.5,
+      0.5
     ],
     "haze": [
       1.0,
@@ -76,9 +76,29 @@
       0.62
     ],
     "column": [
-      0.95,
       0.88,
-      0.76
+      0.72,
+      0.5
+    ],
+    "desk": [
+      0.3,
+      0.15,
+      0.08
+    ],
+    "warm_light": [
+      1.0,
+      0.6,
+      0.26
+    ],
+    "leaf": [
+      0.12,
+      0.34,
+      0.08
+    ],
+    "beige": [
+      0.8,
+      0.66,
+      0.46
     ]
   },
   "room": {
@@ -91,7 +111,10 @@
   "nature": {
     "skylight": {
       "enabled": true,
-      "sun_strength": 45
+      "sun_strength": 24,
+      "beams": {
+        "density": 0.03
+      }
     },
     "tree_columns": {
       "enabled": true,
@@ -117,7 +140,33 @@
   },
   "post": {
     "pink_wash": {
-      "strength": 0.25
+      "strength": 0.0
+    },
+    "diffusion": 0.04
+  },
+  "lights": {
+    "cove_power": 520.0,
+    "alcove_power": 260.0,
+    "alcove_fill": 120.0,
+    "accent_power": 60.0,
+    "world_strength": 0.25,
+    "pool_lamps": {
+      "power": 170.0,
+      "per_side": 4,
+      "colors": [
+        [
+          0.15,
+          1.0,
+          0.8
+        ]
+      ]
     }
+  },
+  "pool": {
+    "shimmer": 0.9
+  },
+  "render": {
+    "exposure": -1.0,
+    "look": "AgX - High Contrast"
   }
 }

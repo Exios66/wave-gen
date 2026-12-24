@@ -78,6 +78,8 @@ DEFAULTS: dict = {
         "column": None,                         # tree columns; None = plaster
         "lily_pad": [0.11, 0.3, 0.09],
         "lily_flower": [1.0, 0.72, 0.86],
+        "cushion": [0.75, 0.8, 0.82],           # loungers and daybeds
+        "wicker": [0.1, 0.07, 0.05],
         "icon": [[1.0, 0.45, 0.65], [1.0, 0.85, 0.35], [0.45, 1.0, 0.65],
                  [0.40, 0.75, 1.0], [0.75, 0.50, 1.0], [1.0, 0.60, 0.40]],
     },
@@ -110,6 +112,19 @@ DEFAULTS: dict = {
         # lit passage left of the pier; sconce_power > 0 adds a visible wall lamp on its back wall
         "bay": {"width": 2.2, "depth": 3.4, "height": 3.0, "wainscot": 1.9, "sconce_power": 0.0, "sconce_at": 0.5,
                 "sconce_height": None},   # sconce_at: 0..1 across the back wall; height None = alcove lamp height
+        # ---- the bathhouse kit (all off by default) ----
+        "marble": {"amount": 0.0, "scale": 0.55, "vein": [0.2, 0.3, 0.32]},   # veins in the plaster, ceiling and columns
+        "imposts": False,           # stepped stone capitals on the piers where each arch springs
+        # square marble columns down both sides of the pool; gap = pool edge to column centre (m).
+        # uplight: a lamp in the floor at each foot, washing up the shaft (power 0 = none)
+        "colonnade": {"per_side": 0, "size": 0.75, "gap": 1.6,
+                      "uplight": {"power": 0.0, "color": [0.35, 0.65, 1.0], "strength": 30.0}},
+        # the tray ceiling opens to a hipped glass roof under a twinkling night sky
+        "glass_roof": {"enabled": False, "rise": 2.4, "bay": 2.4, "bar": 0.08,
+                       "sky": [[0.03, 0.02, 0.32], [0.1, 0.07, 0.75]],    # overhead, near the horizon
+                       "sky_strength": 1.0, "stars": 0.5, "star_strength": 6.0,   # stars: share of the possible stars lit
+                       "moon_power": 0.0, "moon_color": [0.35, 0.4, 1.0]},        # soft light falling through it (W)
+        "lounge": {"per_side": 0, "daybeds": 0},   # sun loungers between the columns; round daybeds beyond the pool
     },
     "pool": {
         "x": [-2.6, 6.2],
@@ -118,11 +133,17 @@ DEFAULTS: dict = {
         "water_level": -0.10,
         "coping": 0.30,             # width of the raised tiled lip
         "kerb": {"height": 0.05, "pool_tile": False},   # lip height; pool_tile = clad it in the pool's tile
+        "steps": 0,                 # wide steps under water, down from the far end
         "notch": None,              # [width, depth] of a step filling the far-left corner; None = plain rectangle
         "wave_scale": 1.6,
         "wave_strength": 0.18,
         "wave_cycles": 1,           # ripple evolutions per loop (whole number)
-        "caustics": {"scale": 1.8, "strength": 0.9, "color": [0.80, 1.0, 0.97]},   # light lines on the pool floor
+        # 0..1: light crossing the surface gathers into a moving web, so lamps above ripple on the pool
+        # floor and lamps under water (lights.pool_lamps) throw water-light over the walls and ceiling
+        "shimmer": 0.0,
+        "shimmer_scale": 1.1,       # webs per metre on the surface
+        # light lines on the pool floor; wobble > 0 bends their straight edges (m), as real water-light curves
+        "caustics": {"scale": 1.8, "strength": 0.9, "color": [0.80, 1.0, 0.97], "wobble": 0.0},
     },
     "computer": {
         "enabled": True,
@@ -172,6 +193,20 @@ DEFAULTS: dict = {
         "accent_size": 4.5,
         "accent_location": [-3.4, -0.2, 1.9],
         "world_strength": 0.35,
+        # round lamps set in the pool's long walls under water: the water glows from within
+        # (power 0 = none). colors take turns down each side.
+        "pool_lamps": {"power": 0.0, "per_side": 4, "depth": 0.45, "radius": 0.11, "strength": 40.0,
+                       "colors": [[0.35, 0.9, 1.0]]},
+        # a glowing tube around every arch of the listed walls (back | left | right); colors take turns
+        "neon": {"walls": [], "colors": [[1.0, 0.12, 0.55], [0.1, 0.75, 1.0]], "strength": 14.0,
+                 "radius": 0.02, "offset": 0.1},   # offset: how far outside the arch's moulding it runs (m)
+        # a setting sun standing in one back alcove, in place of its lamps: arch = index into
+        # room.back_arches, None = no sun
+        "sunset": {"arch": None, "radius": 1.7, "height": 2.3, "slits": 5,
+                   "strength": 1.6, "power": 600.0,    # how bright the disc looks; the light it throws (W)
+                   "top": [1.0, 0.72, 0.25], "bottom": [1.0, 0.08, 0.42],
+                   # [overhead, horizon] colours of a dusk sky filling the alcove behind the sun; None = its tile
+                   "sky": None},
     },
     "nature": {
         # an opening in the ceiling with sun falling through a swaying leaf canopy above it
@@ -215,6 +250,7 @@ DEFAULTS: dict = {
             "size": [0.25, 0.55],       # pad radius range (m)
             "flowers": 0.25,            # share of pads with a flower
             "bob": 0.003,               # metres of slow rise and fall (0 = still)
+            "glow": 0.0,                # > 0: the flowers are lit from the heart, like floating lanterns
         },
     },
     "atmosphere": {
@@ -224,6 +260,9 @@ DEFAULTS: dict = {
         "dust_size": [0.002, 0.006],
         "dust_strength": [1.0, 3.0],
         "dust_speed": 0.06,
+        # warm-pool mist lying on the water, thinning to nothing at ``height`` metres; 0 = none
+        # spread: how far (m) it creeps over the floor around the pool
+        "steam": {"density": 0.0, "height": 0.7, "scale": 0.7, "drift": 0.5, "spread": 0.0},
     },
     "camera": {
         "location": [-0.5, -1.02, 1.05],
@@ -289,6 +328,7 @@ DEFAULTS: dict = {
             "glass": [0.02, 0.025, 0.03],
             "window_light": [1.0, 0.5, 0.2], "window_strength": 5.0,
             "lobby_light": [1.0, 0.55, 0.28], "lobby_strength": 3.0,
+            "lobby_depth": 0.0,        # lamps pool light down the lobby walls instead of one even glow, 0..1
             "streaks": 0.0,            # dark rain staining running down the concrete, 0..1
             "grain": 0.0,              # fine pores and aggregate in the concrete, colour and bump, 0..1
             "interior": 0.0,           # lit windows vary inside: brighter toward the ceiling, uneven, 0..1
@@ -299,6 +339,8 @@ DEFAULTS: dict = {
             "lobby_inset": 2.5,        # the glass lobby sits this far in under the block
             "lobby_overhang": 0.0,     # and this much further back from the block's front edge only
             "lamp_power": 400.0, "lamp_color": [1.0, 0.75, 0.45],
+            # a line of light along the block's lower edges (strength 0 = none), mirrored in the wet slabs
+            "strip": {"strength": 0.0, "color": [1.0, 0.2, 0.55], "power": 60.0},
             "shade": 1.0,              # the block's concrete is the facade colour times this (under 1 = darker)
         },
         "far_blocks": [[-34.0, 95.0, 14.0, 12.0, 34.0], [-14.0, 110.0, 16.0, 10.0, 26.0]],  # x, y, w, d, h
@@ -602,6 +644,9 @@ def mutate(cfg: dict, seed: int, strength: float = 1.0) -> dict:
     c["audio"]["chords"] = rng.sample(cfg["audio"]["chords"], len(cfg["audio"]["chords"]))
     if c.get("kind") == "plaza":
         _mutate_plaza(c, rng, s)
+    layout.refit_sunset(cfg, c)                 # the sun moves to the widest arch and shrinks to fit it
+    layout.refit_poolside(cfg, c)               # a computer staged beyond the pool's near edge stays staged
+    layout.refit_colonnade(cfg, c)              # columns, pool and roof opening stay in line
     layout.refit_nature(cfg, c)                 # plants follow the new walls and pool
     return c
 

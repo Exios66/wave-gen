@@ -102,6 +102,118 @@ def refit_nature(old: dict, new: dict) -> None:
         tc["spots"] = [tc["spots"][i] for i in keep]
 
 
+def refit_sunset(old: dict, new: dict) -> None:
+    """After ``config.mutate`` redrew the arches: stand the sun in the widest one, shrunk to fit it,
+    under its crown and between its sides, its lower edge as far above the floor as before."""
+    sun, room = new["lights"]["sunset"], new["room"]
+    if sun["arch"] is None:
+        return
+    arches = room["back_arches"]
+    sun["arch"] = arches.index(max(arches))
+    was = old["lights"]["sunset"]
+    foot = was["height"] - was["radius"]
+    sun["radius"] = round(min(was["radius"], _sunset_room(room, sun["arch"]) * 0.92,
+                              (sunset_crown(room, sun["arch"]) - foot) * 0.49), 3)
+    sun["height"] = foot + sun["radius"]
+
+
+def refit_poolside(old: dict, new: dict) -> None:
+    """A computer staged beside or beyond the pool is part of the composition, unlike one on the desk by the
+    camera: after ``config.mutate`` keep its turn, its distance from the walls behind it and the
+    pool's place in the room, and add no pier in front of it."""
+    comp, desk, pool = old["computer"], old["desk"], old["pool"]
+    if not comp["enabled"] or comp["location"][1] <= pool["y"][0]:
+        return
+    sx = new["room"]["width"] / old["room"]["width"]
+    sy = new["room"]["depth"] / old["room"]["depth"]
+    new["computer"]["rotation_z"] = comp["rotation_z"]
+    new["room"]["column"] = old["room"]["column"]
+    x, y = desk["center"]
+    side = old["room"]["width"] / 2 - abs(x)                 # how far its centre stands from the nearer side wall
+    back = Y0 + old["room"]["depth"] - y                     # and from the back wall
+    dx = math.copysign(new["room"]["width"] / 2 - side, x) - x if side < 2.0 else x * sx - x
+    dy = Y0 + new["room"]["depth"] - back - y if back < 4.0 else (y - Y0) * (sy - 1)
+    new["desk"]["center"] = [x + dx, y + dy]
+    new["computer"]["location"] = [comp["location"][0] + dx, comp["location"][1] + dy, comp["location"][2]]
+    _keep_walkways(old, new)                                 # so the desk stays on dry floor
+
+
+def _keep_walkways(old: dict, new: dict) -> None:
+    """Fit the pool to the redrawn room with the old width of floor on every side of it. A pool too
+    small to give up that much keeps its size instead, centred where it was."""
+    (px0, px1), (py0, py1) = old["pool"]["x"], old["pool"]["y"]
+    dw = (new["room"]["width"] - old["room"]["width"]) / 2
+    dd = new["room"]["depth"] - old["room"]["depth"]
+    if px1 - px0 + 2 * dw < min(2.0, px1 - px0):
+        dw = 0.0
+    if py1 - py0 + dd < min(2.0, py1 - py0):
+        dd = 0.0
+    new["pool"]["x"], new["pool"]["y"] = [px0 - dw, px1 + dw], [py0, py1 + dd]
+
+
+LOUNGER = (2.0, 0.7)                                         # length (across the walkway), width
+DAYBED_R = 0.85
+
+
+def colonnade_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of every column: pairs either side of the pool, evenly spaced along it."""
+    co, (px0, px1), (py0, py1) = cfg["room"]["colonnade"], cfg["pool"]["x"], cfg["pool"]["y"]
+    n = int(co["per_side"])
+    return [(x, py0 + (py1 - py0) * (i + 0.5) / n) for x in (px0 - co["gap"], px1 + co["gap"]) for i in range(n)]
+
+
+def lounger_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of every sun lounger: one in each gap between columns, from the near end."""
+    n = int(cfg["room"]["lounge"]["per_side"])
+    if n <= 0:
+        return []
+    spots = colonnade_spots(cfg)
+    row = len(spots) // 2
+    return [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for side in (spots[:row], spots[row:])
+            for a, b in list(zip(side, side[1:]))[:n]]
+
+
+def daybed_spots(cfg: dict) -> list[tuple[float, float]]:
+    """(x, y) of the round daybeds: a row across the floor beyond the pool."""
+    n = int(cfg["room"]["lounge"]["daybeds"])
+    (px0, px1), py1 = cfg["pool"]["x"], cfg["pool"]["y"][1]
+    y = (py1 + cfg["pool"]["coping"] + room_box(cfg)[3]) / 2
+    step = 2 * DAYBED_R + 1.1
+    return [((px0 + px1) / 2 + (i - (n - 1) / 2) * step, y) for i in range(n)]
+
+
+def check_bathhouse(cfg: dict) -> None:
+    room = cfg["room"]
+    co, lo = room["colonnade"], room["lounge"]
+    foot = co["size"] * 0.7                                  # half the plinth, a little wider than the shaft
+    if co["per_side"] > 0:
+        if co["gap"] - foot < cfg["pool"]["coping"]:
+            raise ValueError(f"room.colonnade.gap {co['gap']:g} m stands the columns in the pool")
+        x0, x1, _, _ = room_box(cfg)
+        if any(not x0 + foot < x < x1 - foot for x, _ in colonnade_spots(cfg)):
+            raise ValueError(f"room.colonnade.gap {co['gap']:g} m stands the columns in a wall")
+    if lo["per_side"] > max(0, co["per_side"] - 1):
+        raise ValueError(f"room.lounge.per_side {lo['per_side']} is more than the gaps between "
+                         f"{co['per_side']} columns a side")
+    for i, (x, y) in enumerate(lounger_spots(cfg)):
+        for end in (-LOUNGER[0] / 2, LOUNGER[0] / 2):        # its foot over the water, or its head in the wall
+            check_spot(cfg, f"room.lounge lounger {i}", x + end, y, 0.05)
+    for i, (x, y) in enumerate(daybed_spots(cfg)):
+        check_spot(cfg, f"room.lounge daybed {i}", x, y, DAYBED_R)
+
+
+def refit_colonnade(old: dict, new: dict) -> None:
+    """After ``config.mutate``: columns, pool edge and roof opening were lined up, so keep the walkways'
+    width, add no pier among the columns, and move the camera out or in with the walls."""
+    if old["room"]["colonnade"]["per_side"] <= 0:
+        return
+    _keep_walkways(old, new)
+    new["room"]["column"] = old["room"]["column"]
+    k = new["room"]["width"] / old["room"]["width"]
+    for key in ("location", "target"):
+        new["camera"][key] = [new["camera"][key][0] * k, *new["camera"][key][1:]]
+
+
 FLOOR_PATTERNS = ("square", "hex")
 
 
@@ -118,6 +230,52 @@ def check_lobby(cfg: dict) -> None:
                          f"2 x lobby_inset + lobby_overhang = {need:g} m")
 
 
+def _sunset_room(room: dict, i: int) -> float:
+    """Half the clear width of back arch ``i``, inside the nested arch if it has one."""
+    na = room.get("nested_arch")
+    return room["back_arches"][i] / 2 - (na["inset"] if na and na["arch"] == i else 0.0)
+
+
+def arch_rise(width: float, room: dict) -> float:
+    """How far an arch of ``width`` climbs above its spring line."""
+    if room.get("catenary"):
+        return room["catenary"] * width
+    rc = room.get("arch_corner_radius")
+    return width / 2 if rc is None else min(rc, width / 2)
+
+
+def sunset_crown(room: dict, i: int) -> float:
+    """Height of the top of back arch ``i``, or of the nested arch if it has one."""
+    width, na = room["back_arches"][i], room.get("nested_arch")
+    rise = arch_rise(width, room)
+    spring = min(room["spring_height"], room["height"] - 0.6 - rise)
+    if not (na and na["arch"] == i):
+        return spring + rise
+    rc = room.get("arch_corner_radius")
+    inner = dict(room, arch_corner_radius=None if rc is None else max(rc - na["inset"], 0.0))
+    return spring - na["drop"] + arch_rise(width - 2 * na["inset"], inner)
+
+
+def check_sunset(cfg: dict) -> None:
+    """The sunset disc has to fit inside the back arch it stands in (and inside the nested arch, if any)."""
+    sun, room = cfg["lights"]["sunset"], cfg["room"]
+    i, arches = sun["arch"], room["back_arches"]
+    if i is None:
+        return
+    if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(arches):
+        raise ValueError(f"lights.sunset.arch {i!r} is not one of the {len(arches)} back arches (0..{len(arches) - 1})")
+    half = _sunset_room(room, i)
+    if sun["radius"] > half:
+        raise ValueError(f"lights.sunset.radius {sun['radius']:g} m is wider than back arch {i} ({half:g} m half-width)")
+    crown = sunset_crown(room, i)
+    if sun["height"] + sun["radius"] > crown + 1e-6:
+        raise ValueError(f"lights.sunset reaches {sun['height'] + sun['radius']:g} m, over the crown of back arch {i} "
+                         f"({crown:g} m); lower or shrink it")
+
+
+NEON_WALLS = ("back", "left", "right")
+
+
 def check(cfg: dict) -> None:
     """Refuse a layout that cannot be built, before any slow (or destructive) work starts."""
     pattern = cfg["room"].get("floor_pattern", "square")
@@ -125,6 +283,12 @@ def check(cfg: dict) -> None:
         raise ValueError(f"unknown floor_pattern {pattern!r} (have: {', '.join(FLOOR_PATTERNS)})")
     if cfg.get("kind") == "plaza":
         check_lobby(cfg)
+    else:
+        check_sunset(cfg)
+        check_bathhouse(cfg)
+        bad = [w for w in cfg["lights"]["neon"]["walls"] if w not in NEON_WALLS]
+        if bad:
+            raise ValueError(f"unknown lights.neon.walls {bad} (have: {', '.join(NEON_WALLS)})")
     nat = cfg.get("nature") or {}
     if nat.get("plants", {}).get("enabled"):
         check_plants(cfg)

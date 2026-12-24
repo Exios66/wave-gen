@@ -1,0 +1,37 @@
+{
+  "name": "starlit_thermae_above",
+  "extends": "starlit_thermae",
+  "description": "Starlit thermae from above: the same bath seen from up under the glass roof, straight down the pool, its lamps and rippling water-light framed by the columns.",
+  "tags": [
+    "night",
+    "blue",
+    "marble",
+    "symmetrical"
+  ],
+  "camera": {
+    "location": [
+      0.0,
+      -2.7,
+      5.6
+    ],
+    "target": [
+      0.0,
+      10.0,
+      0.3
+    ],
+    "lens": 23.0,
+    "sweep": {
+      "amplitude": [
+        0.0,
+        0.35,
+        0.15
+      ],
+      "target_amplitude": [
+        0.0,
+        0.3,
+        0.0
+      ],
+      "cycles": 1
+    }
+  }
+}

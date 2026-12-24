@@ -363,3 +363,17 @@ def test_the_window_crt_stays_in_front_of_the_glass_with_its_foot_on_the_beam(ya
     assert near > 0.015                       # clear of the dark pane, which stands 0.5-1.5 cm proud
     _, foot = _out_from_glass(lambda n: n == "Computer.foot", cfg)
     assert foot <= cfg["plaza"]["facade"]["relief"]
+
+
+def test_the_lobby_has_depth_and_a_light_strip_only_when_asked():
+    off = ["plaza.facade.lobby_depth=0", "plaza.cantilever.strip.strength=0"]
+    build_scene(config.load("rain_plaza", off))
+    assert "Cantilever.strip" not in bpy.data.objects
+    assert "lobby_pools" not in bpy.data.materials["LobbyGlass"].node_tree.nodes
+    cfg = config.load("rain_plaza", ["plaza.facade.lobby_depth=0.8", "plaza.cantilever.strip.strength=9"])
+    build_scene(cfg)
+    assert "lobby_pools" in bpy.data.materials["LobbyGlass"].node_tree.nodes
+    strip = bpy.data.objects["Cantilever.strip"]
+    (_, y0, z0), (x1, _, _) = cfg["plaza"]["cantilever"]["min"], cfg["plaza"]["cantilever"]["max"]
+    pts = [strip.matrix_world @ v.co for v in strip.data.vertices]
+    assert max(p.z for p in pts) <= z0 + 0.2 and min(p.y for p in pts) < y0 and max(p.x for p in pts) > x1   # proud of both seen edges

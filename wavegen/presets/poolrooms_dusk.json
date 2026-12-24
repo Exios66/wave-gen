@@ -1,7 +1,7 @@
 {
   "name": "poolrooms_dusk",
   "extends": "poolrooms",
-  "description": "The same room at golden hour: peach plaster, rose water, stronger warm alcoves and a slower, sweeter pad.",
+  "description": "The same room at sundown: a slitted synthwave sun sets in the middle alcove and lies mirrored in the pool, coral walls under a plum ceiling, and a slower, sweeter pad.",
   "tags": [
     "mood",
     "dusk",
@@ -10,67 +10,141 @@
   ],
   "palette": {
     "plaster": [
-      0.92,
-      0.72,
-      0.74
+      0.86,
+      0.5,
+      0.54
     ],
     "ceiling": [
-      0.85,
-      0.55,
-      0.7
+      0.5,
+      0.26,
+      0.5
     ],
     "pool_tile": [
-      0.55,
+      0.5,
+      0.45,
+      0.75
+    ],
+    "water": [
+      0.95,
       0.75,
       0.9
     ],
-    "water": [
-      0.8,
-      0.8,
-      0.98
-    ],
     "water_absorb": [
-      0.7,
-      0.6,
-      0.9
+      0.8,
+      0.5,
+      0.75
     ],
     "world": [
-      0.95,
-      0.6,
-      0.7
+      0.5,
+      0.2,
+      0.4
     ],
     "cool_light": [
-      1.0,
-      0.62,
-      0.78
+      0.95,
+      0.4,
+      0.8
     ],
     "accent_light": [
-      0.55,
-      0.45,
+      0.5,
+      0.3,
       1.0
     ],
     "warm_light": [
       1.0,
-      0.62,
-      0.32
+      0.5,
+      0.2
     ],
     "screen": [
-      0.2,
       0.04,
-      0.22
+      0.01,
+      0.07
     ],
     "screen_glow": [
+      0.22,
+      0.05,
+      0.24
+    ],
+    "floor_tile": [
       0.7,
-      0.25,
-      0.55
+      0.48,
+      0.6
+    ],
+    "tile": [
+      0.9,
+      0.74,
+      0.72
+    ],
+    "grout": [
+      0.42,
+      0.26,
+      0.32
+    ],
+    "desk": [
+      0.42,
+      0.2,
+      0.42
+    ],
+    "haze": [
+      1.0,
+      0.72,
+      0.66
     ]
   },
   "lights": {
-    "alcove_power": 240.0,
-    "cove_power": 2600.0
+    "alcove_power": 110.0,
+    "cove_power": 450.0,
+    "alcove_fill": 50.0,
+    "accent_power": 220.0,
+    "world_strength": 0.12,
+    "sunset": {
+      "arch": 1,
+      "radius": 2.1,
+      "height": 2.35,
+      "strength": 1.7,
+      "top": [
+        1.0,
+        0.58,
+        0.1
+      ],
+      "bottom": [
+        1.0,
+        0.05,
+        0.32
+      ],
+      "power": 480.0,
+      "sky": [
+        [
+          0.05,
+          0.01,
+          0.16
+        ],
+        [
+          0.5,
+          0.05,
+          0.2
+        ]
+      ]
+    },
+    "pool_lamps": {
+      "power": 45.0,
+      "per_side": 4,
+      "colors": [
+        [
+          1.0,
+          0.3,
+          0.5
+        ]
+      ]
+    }
   },
   "render": {
-    "exposure": -0.6
+    "exposure": -0.4,
+    "look": "AgX - High Contrast",
+    "bloom": {
+      "threshold": 1.6,
+      "strength": 0.7,
+      "size": 0.85
+    }
   },
   "audio": {
     "tempo_slow": 0.955,
@@ -108,5 +182,21 @@
         "A4"
       ]
     ]
+  },
+  "pool": {
+    "shimmer": 0.8,
+    "wave_strength": 0.1
+  },
+  "atmosphere": {
+    "haze_density": 0.003,
+    "steam": {
+      "density": 0.2
+    }
+  },
+  "post": {
+    "pink_wash": {
+      "strength": 0.0
+    },
+    "diffusion": 0.05
   }
 }

@@ -267,3 +267,9 @@ def test_glowing_lily_hearts_also_skip_the_sunbeams():
         rc = o.light_linking.receiver_collection
         assert rc is not None and beams.name in rc.objects
     assert bpy.data.objects["Sun"].light_linking.receiver_collection is None
+
+
+def test_neon_stays_off_the_sunbeams_like_every_other_light():
+    _build(*SKY, "nature.skylight.beams.density=0.05", 'lights.neon.walls=["back"]')
+    neon = [o for o in bpy.data.objects if o.name.startswith("Neon.")]
+    assert neon and all(o.light_linking.receiver_collection is not None for o in neon)
