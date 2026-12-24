@@ -73,7 +73,7 @@ def _facade(cfg, col, cam):
     inset = 1.2
     s = (f["start"][0] + back[0] * inset, f["start"][1] + back[1] * inset)
     e = (f["end"][0] + back[0] * inset, f["end"][1] + back[1] * inset)
-    glaze = PM.glazing("FacadeGlazing", f["lobby_light"], f["lobby_strength"], f["bay"] / 2)
+    glaze = PM.glazing("FacadeGlazing", f["lobby_light"], f["lobby_strength"], f["bay"] / 2, f["lobby_depth"], f["ground_floor"])
     _slab("Facade.groundfloor", length, f["depth"] - inset, 0.0, f["ground_floor"], col, glaze, s, e, cam)
     if cfg["plaza"]["crt_window"]["enabled"]:
         _crt_window(cfg, col, cam)
@@ -105,7 +105,8 @@ def _cantilever(cfg, col):
     front = i + c["lobby_overhang"]
     f = cfg["plaza"]["facade"]
     box("Lobby", (x0 + 0.01, y0 + front, 0.01), (x1 - i, y1 - i, z0 - 0.01), col,
-        PM.glazing("LobbyGlass", f["lobby_light"], f["lobby_strength"], 1.6))
+        PM.glazing("LobbyGlass", f["lobby_light"], f["lobby_strength"], 1.6, f["lobby_depth"], z0))
+    _strip(c, col)
     # the lamp in the soffit, out in front of the glass: a glowing disc and its light
     lx, ly, lz = (x0 + x1) / 2 + (x1 - x0) * 0.25, y0 + front / 2, z0 - 0.02
     bm = bmesh.new()
@@ -120,6 +121,33 @@ def _cantilever(cfg, col):
     lo = bpy.data.objects.new("Lobby.lamp", lamp)
     lo.location = (lx, ly, lz - 0.3)
     collection("Lights").objects.link(lo)
+
+
+def _strip(c, col) -> None:
+    """A line of light along the block's two lower edges that face the plaza, with a soft light under each run."""
+    st = c["strip"]
+    if st["strength"] <= 0:
+        return
+    (x0, y0, z0), (x1, y1, _) = c["min"], c["max"]
+    t, h = 0.03, 0.07
+    bm = bmesh.new()
+    for (ax, ay), (bx, by) in (((x0, y0 - t), (x1 + t, y0)), ((x1, y0 - t), (x1 + t, y1))):
+        ret = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.transform(bm, verts=ret["verts"], matrix=Matrix.Translation(
+            ((ax + bx) / 2, (ay + by) / 2, z0 + 0.1)) @ Matrix.Diagonal((bx - ax, by - ay, h, 1)))
+    mat = M.emission("CantileverStrip", st["color"], st["strength"])
+    mat.cycles.emission_sampling = "NONE"             # the area lights below do the lighting
+    obj_from_bmesh("Cantilever.strip", bm, col, mat).visible_shadow = False
+    runs = [(((x0 + x1) / 2, y0 - 0.15, z0 + 0.05), (x1 - x0, 0.05)),
+            ((x1 + 0.15, (y0 + y1) / 2, z0 + 0.05), (0.05, y1 - y0))]
+    for k, (loc, size) in enumerate(runs):
+        L = bpy.data.lights.new(f"Cantilever.strip.{k}", "AREA")
+        L.shape, L.size, L.size_y = "RECTANGLE", size[0], size[1]
+        L.energy, L.color = st["power"], st["color"]
+        o = bpy.data.objects.new(L.name, L)             # an area light faces down by default
+        o.location = loc
+        o.visible_camera = o.visible_glossy = False
+        collection("Lights").objects.link(o)
 
 
 def _far_blocks(cfg, col):

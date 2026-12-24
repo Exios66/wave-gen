@@ -1,6 +1,6 @@
 {
   "name": "rain_plaza",
-  "description": "Blue hour in a brutalist office courtyard, in rain: wet slab paving full of mirror puddles, a precast facade of warm and dark windows, an amber glass lobby under a cantilevered block, uplit trees and bollards.",
+  "description": "Blue hour in a brutalist office courtyard, in rain: a line of pink neon along the cantilever, amber light pooling down the lobby glass, and all of it mirrored in wet slab paving.",
   "tags": [
     "outdoor",
     "rain",
@@ -56,7 +56,7 @@
   },
   "lights": {
     "accent_power": 0.0,
-    "world_strength": 1.6
+    "world_strength": 0.9
   },
   "atmosphere": {
     "haze_density": 0.0,
@@ -64,18 +64,19 @@
     "dust_count": 0
   },
   "render": {
-    "exposure": -0.2,
+    "exposure": 0.15,
     "mist": {
       "strength": 0.3,
       "start": 20.0,
       "depth": 200.0
-    }
+    },
+    "look": "AgX - High Contrast"
   },
   "palette": {
     "world": [
-      0.3,
-      0.5,
-      0.72
+      0.1,
+      0.23,
+      0.55
     ],
     "haze": [
       0.6,
@@ -161,7 +162,7 @@
         0.36,
         0.09
       ],
-      "lobby_strength": 1.2,
+      "lobby_strength": 2.6,
       "streaks": 0.6,
       "lit": 0.5,
       "window": [
@@ -169,7 +170,8 @@
         0.6
       ],
       "grain": 0.6,
-      "interior": 0.6
+      "interior": 0.6,
+      "lobby_depth": 0.85
     },
     "cantilever": {
       "min": [
@@ -184,7 +186,16 @@
       ],
       "lobby_inset": 2.0,
       "shade": 0.44,
-      "lobby_overhang": 4.0
+      "lobby_overhang": 4.0,
+      "strip": {
+        "strength": 7.0,
+        "power": 160.0,
+        "color": [
+          1.0,
+          0.12,
+          0.45
+        ]
+      }
     },
     "trees": [
       [
@@ -208,7 +219,8 @@
         6.0,
         3.0,
         0.5
-      ]
+      ],
+      "uplight": 260.0
     },
     "rain": {
       "strength": 0.15

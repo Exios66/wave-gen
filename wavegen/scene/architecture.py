@@ -12,6 +12,7 @@ import bmesh
 import bpy
 from mathutils import Matrix
 
+from . import glow
 from . import materials as M
 from ..frames import loop_frame_count
 from ..layout import Y0
@@ -122,7 +123,8 @@ def build(cfg: dict) -> dict:
         "plaster": M.plaster("Plaster", pal["plaster"]),
         "ceiling": M.plaster("Ceiling", pal["ceiling"], 0.7),
         "water": M.water("Water", pal["water"], pal["water_absorb"], pool["wave_scale"],
-                         pool["wave_strength"], pool["wave_cycles"], loop_frame_count(cfg)),
+                         pool["wave_strength"], pool["wave_cycles"], loop_frame_count(cfg),
+                         pool["shimmer"], pool["shimmer_scale"], pool["water_level"]),
         "alcove": M.wainscot("AlcoveTile", pal.get("alcove_tile", pal["tile"]), pal.get("alcove_grout", pal["grout"]),
                              pal.get("alcove_plaster", pal["plaster"]), room.get("alcove_tile_size") or room["tile_size"],
                              room["grout_width"],
@@ -169,6 +171,7 @@ def build(cfg: dict) -> dict:
         bevel(lip, 0.018, 3)
     e = 0.004
     box("Water", (px0 + e, py0 + e, -depth + e), (px1 - e, py1 - e, pool["water_level"]), col, mats["water"])
+    glow.pool_lamps(cfg)
 
     # ---- walls --------------------------------------------------------------
     walls = {
@@ -218,6 +221,10 @@ def build(cfg: dict) -> dict:
         sur = extruded_profile(f"ArchSurround.{wall}.{centre:.1f}", _horseshoe(width, spring, sw, corner_radius=rc, catenary=cat), sd, col, face,
                                mats["plaster"])
         bevel(sur, min(0.035, sd * 0.3), 3, 30)
+        glow.neon_arch(cfg, wall, centre, face, into, sd, lambda o: arch_profile(
+            width + 2 * o, spring, corner_radius=None if rc is None else rc + o, catenary=cat), sw)
+        if wall == "back" and glow.sunset(cfg, centre, Y1 + T + ad, width / 2 + pad, top + 0.45):
+            lamps = []                                       # the sun lights this alcove
         # two warm wall-washers per alcove: a small glowing dome + a light just in front, aimed back at the wall
         li = cfg["lights"]
         kind = li.get("alcove_type", "SPOT")
@@ -252,6 +259,8 @@ def build(cfg: dict) -> dict:
             lo.rotation_euler = look_at_matrix(lo.location, lamp).to_euler()
             collection("Lights").objects.link(lo)
             lights.append(lo)
+        if not lamps:
+            return cutter
         # soft warm fill so the whole alcove glows gold, not just the halo
         F = bpy.data.lights.new(f"AlcoveFill.{wall}.{centre:.1f}", "POINT")
         F.energy = li.get("alcove_fill", 0.0)

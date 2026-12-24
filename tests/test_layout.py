@@ -73,3 +73,32 @@ def test_variants_keep_the_tree_columns_on_the_floor():
         layout.check_tree_columns(v)
         kept += len(v["nature"]["tree_columns"]["spots"])
     assert kept > 40 * len(cfg["nature"]["tree_columns"]["spots"]) * 0.7
+
+
+@pytest.mark.parametrize("name", ["poolrooms_dusk", "lavender_hall"])
+def test_variants_keep_the_sunset_inside_the_widest_arch(name):
+    base = config.load(name)
+    for seed in range(40):
+        v = config.mutate(base, seed)
+        layout.check(v)
+        sun, arches = v["lights"]["sunset"], v["room"]["back_arches"]
+        assert arches[sun["arch"]] == max(arches)
+        assert 0 < sun["radius"] <= base["lights"]["sunset"]["radius"]
+        assert sun["height"] - sun["radius"] == pytest.approx(
+            base["lights"]["sunset"]["height"] - base["lights"]["sunset"]["radius"])       # it still sits on the horizon
+
+
+@pytest.mark.parametrize("name", ["lavender_hall", "rose_natatorium"])
+def test_variants_keep_a_poolside_computer_on_dry_floor_facing_its_way(name):
+    base = config.load(name)
+    for seed in range(40):
+        v = config.mutate(base, seed)
+        (x, y), (w, d, _) = v["desk"]["center"], v["desk"]["size"]
+        x0, x1, y0, y1 = layout.room_box(v)
+        assert x0 < x - w / 2 and x + w / 2 < x1 and y - d / 2 > y0 and y + d / 2 < y1 + v["room"]["wall_thickness"]
+        for cx in (x - w / 2, x + w / 2):
+            for cy in (y - d / 2, y + d / 2):
+                assert layout.pool_gap(v, cx, cy) > 0, seed
+        assert v["computer"]["rotation_z"] == base["computer"]["rotation_z"]
+        assert v["computer"]["location"][0] - x == pytest.approx(base["computer"]["location"][0] - base["desk"]["center"][0])
+        assert not (v["room"]["column"] and not base["room"]["column"])

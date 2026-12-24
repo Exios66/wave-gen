@@ -1,7 +1,7 @@
 {
   "name": "lotus_court",
   "extends": "poolrooms_dusk",
-  "description": "Lotus court: the dusk room as a water garden. Lily pads drift in clusters with pink blooms, ferns soften the edges, the floor is laid in honeycomb.",
+  "description": "Lotus court: a water garden after dark. Glowing pink lotuses drift on a teal pool lit from within, ferns soften the edges, the floor is laid in honeycomb.",
   "tags": [
     "nature",
     "dusk",
@@ -10,14 +10,59 @@
   ],
   "palette": {
     "lily_pad": [
-      0.16,
-      0.34,
-      0.12
+      0.08,
+      0.3,
+      0.14
     ],
     "lily_flower": [
       1.0,
-      0.62,
-      0.8
+      0.3,
+      0.55
+    ],
+    "plaster": [
+      0.5,
+      0.28,
+      0.5
+    ],
+    "ceiling": [
+      0.28,
+      0.16,
+      0.4
+    ],
+    "floor_tile": [
+      0.5,
+      0.38,
+      0.6
+    ],
+    "pool_tile": [
+      0.1,
+      0.5,
+      0.55
+    ],
+    "water": [
+      0.6,
+      0.9,
+      0.95
+    ],
+    "water_absorb": [
+      0.25,
+      0.7,
+      0.75
+    ],
+    "leaf": [
+      0.1,
+      0.34,
+      0.14
+    ],
+    "cool_light": [
+      0.75,
+      0.4,
+      1.0
+    ],
+    "haze": [
+      0.85,
+      0.75,
+      1.0
     ]
   },
   "room": {
@@ -66,7 +111,35 @@
       "enabled": true,
       "count": 34,
       "clusters": 4,
-      "flowers": 0.55
+      "flowers": 0.55,
+      "glow": 1.0
     }
+  },
+  "lights": {
+    "sunset": {
+      "arch": null
+    },
+    "cove_power": 220.0,
+    "alcove_power": 60.0,
+    "alcove_fill": 30.0,
+    "pool_lamps": {
+      "power": 110.0,
+      "per_side": 4,
+      "colors": [
+        [
+          0.1,
+          0.85,
+          0.75
+        ]
+      ]
+    }
+  },
+  "atmosphere": {
+    "steam": {
+      "density": 0.3
+    }
+  },
+  "render": {
+    "exposure": 0.1
   }
 }

@@ -102,6 +102,43 @@ def refit_nature(old: dict, new: dict) -> None:
         tc["spots"] = [tc["spots"][i] for i in keep]
 
 
+def refit_sunset(old: dict, new: dict) -> None:
+    """After ``config.mutate`` redrew the arches: stand the sun in the widest one, shrunk to fit it,
+    its lower edge as far above the floor as before."""
+    sun, room = new["lights"]["sunset"], new["room"]
+    if sun["arch"] is None:
+        return
+    arches = room["back_arches"]
+    sun["arch"] = arches.index(max(arches))
+    was = old["lights"]["sunset"]
+    sun["radius"] = round(min(was["radius"], _sunset_room(room, sun["arch"]) * 0.92), 3)
+    sun["height"] = was["height"] - was["radius"] + sun["radius"]
+
+
+def refit_poolside(old: dict, new: dict) -> None:
+    """A computer staged beside or beyond the pool is part of the composition, unlike one on the desk by the
+    camera: after ``config.mutate`` keep its turn, its distance from the walls behind it and the
+    pool's place in the room, and add no pier in front of it."""
+    comp, desk, pool = old["computer"], old["desk"], old["pool"]
+    if not comp["enabled"] or comp["location"][1] <= pool["y"][0]:
+        return
+    sx = new["room"]["width"] / old["room"]["width"]
+    sy = new["room"]["depth"] / old["room"]["depth"]
+    new["computer"]["rotation_z"] = comp["rotation_z"]
+    new["room"]["column"] = old["room"]["column"]
+    x, y = desk["center"]
+    side = old["room"]["width"] / 2 - abs(x)                 # how far its centre stands from the nearer side wall
+    back = Y0 + old["room"]["depth"] - y                     # and from the back wall
+    dx = math.copysign(new["room"]["width"] / 2 - side, x) - x if side < 2.0 else x * sx - x
+    dy = Y0 + new["room"]["depth"] - back - y if back < 4.0 else (y - Y0) * (sy - 1)
+    new["desk"]["center"] = [x + dx, y + dy]
+    new["computer"]["location"] = [comp["location"][0] + dx, comp["location"][1] + dy, comp["location"][2]]
+    # the walkways keep their width, so the desk stays on dry floor
+    half0, half1 = old["room"]["width"] / 2, new["room"]["width"] / 2
+    new["pool"]["x"] = [pool["x"][0] + half0 - half1, pool["x"][1] + half1 - half0]
+    new["pool"]["y"] = [pool["y"][0], pool["y"][1] + new["room"]["depth"] - old["room"]["depth"]]
+
+
 FLOOR_PATTERNS = ("square", "hex")
 
 
@@ -118,6 +155,28 @@ def check_lobby(cfg: dict) -> None:
                          f"2 x lobby_inset + lobby_overhang = {need:g} m")
 
 
+def _sunset_room(room: dict, i: int) -> float:
+    """Half the clear width of back arch ``i``, inside the nested arch if it has one."""
+    na = room.get("nested_arch")
+    return room["back_arches"][i] / 2 - (na["inset"] if na and na["arch"] == i else 0.0)
+
+
+def check_sunset(cfg: dict) -> None:
+    """The sunset disc has to fit inside the back arch it stands in (and inside the nested arch, if any)."""
+    sun, room = cfg["lights"]["sunset"], cfg["room"]
+    i, arches = sun["arch"], room["back_arches"]
+    if i is None:
+        return
+    if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(arches):
+        raise ValueError(f"lights.sunset.arch {i!r} is not one of the {len(arches)} back arches (0..{len(arches) - 1})")
+    half = _sunset_room(room, i)
+    if sun["radius"] > half:
+        raise ValueError(f"lights.sunset.radius {sun['radius']:g} m is wider than back arch {i} ({half:g} m half-width)")
+
+
+NEON_WALLS = ("back", "left", "right")
+
+
 def check(cfg: dict) -> None:
     """Refuse a layout that cannot be built, before any slow (or destructive) work starts."""
     pattern = cfg["room"].get("floor_pattern", "square")
@@ -125,6 +184,11 @@ def check(cfg: dict) -> None:
         raise ValueError(f"unknown floor_pattern {pattern!r} (have: {', '.join(FLOOR_PATTERNS)})")
     if cfg.get("kind") == "plaza":
         check_lobby(cfg)
+    else:
+        check_sunset(cfg)
+        bad = [w for w in cfg["lights"]["neon"]["walls"] if w not in NEON_WALLS]
+        if bad:
+            raise ValueError(f"unknown lights.neon.walls {bad} (have: {', '.join(NEON_WALLS)})")
     nat = cfg.get("nature") or {}
     if nat.get("plants", {}).get("enabled"):
         check_plants(cfg)

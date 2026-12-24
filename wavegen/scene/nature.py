@@ -150,7 +150,7 @@ def _unlink_sunbeams() -> None:
         return
     skip = bpy.data.collections["NoSunbeams"]
     for o in bpy.data.objects:
-        if o is not sun and o is not beams and o.type in ("LIGHT", "MESH"):
+        if o is not sun and o is not beams and o.type in ("LIGHT", "MESH", "CURVE"):
             o.light_linking.receiver_collection = skip
 
 
@@ -467,7 +467,11 @@ def _lily_pads(cfg: dict) -> None:
     col = collection("Nature")
     pad_mat = leaf_material("LilyPad", pal["lily_pad"])
     petal = M.plastic("LilyPetal", pal["lily_flower"], roughness=0.45, sss=0.25)
-    heart = M.emission("LilyHeart", (1.0, 0.82, 0.3), 0.6)
+    heart = M.emission("LilyHeart", (1.0, 0.82, 0.3), 0.6 + 4.0 * lp["glow"])
+    if lp["glow"] > 0:                            # a lantern: the petals glow with the heart's light
+        p = next(k for k in petal.node_tree.nodes if k.type == "BSDF_PRINCIPLED")
+        p.inputs["Emission Color"].default_value = M._rgb(pal["lily_flower"])
+        p.inputs["Emission Strength"].default_value = lp["glow"]
     n = loop_frame_count(cfg)
     cyc = cycles_for(7.0, cfg["render"]["seconds"])
     z0 = pool["water_level"] + 0.002

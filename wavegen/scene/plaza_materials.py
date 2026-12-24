@@ -260,9 +260,12 @@ def facade(name: str, f: dict, seed: int):
     return mat
 
 
-def glazing(name: str, light, strength: float, mullion: float):
+def glazing(name: str, light, strength: float, mullion: float, depth: float = 0.0, height: float = 4.2):
     """A lit glass wall: warm interior glow broken by dark mullions every ``mullion`` metres
-    (measured along whichever horizontal axis the face runs)."""
+    (measured along whichever horizontal axis the face runs).
+
+    ``depth`` turns the even glow into a room: downlights near the ceiling (``height`` metres up)
+    spill cones of light down the wall behind the glass, deeper and dimmer between them."""
     mat, nt, out = _new(name)
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     sp = nt.nodes.new("ShaderNodeSeparateXYZ")
@@ -278,8 +281,26 @@ def glazing(name: str, light, strength: float, mullion: float):
     glow.inputs["Scale"].default_value = 0.3
     nt.links.new(geo.outputs["Position"], glow.inputs["Vector"])
     level = _math(nt, "MULTIPLY", strength, _math(nt, "ADD", 0.7, _math(nt, "MULTIPLY", glow.outputs["Fac"], 0.6)))
+    tint = _rgb(light)
+    if depth > 0:
+        up = _math(nt, "DIVIDE", sp.outputs["Z"], height, clamp=True)
+        down = _math(nt, "SUBTRACT", 1.0, up)
+        f = _math(nt, "SUBTRACT", _math(nt, "FRACT", _math(nt, "DIVIDE", along, mullion * 2)), 0.5)
+        reach = _math(nt, "ADD", 0.07, _math(nt, "MULTIPLY", down, 0.55))        # a cone widens on its way down
+        x = _math(nt, "DIVIDE", f, reach)
+        cone = _math(nt, "EXPONENT", _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", x, x), -2.5))
+        pools = _math(nt, "MULTIPLY", cone, _math(nt, "POWER", _math(nt, "ADD", 0.12, _math(nt, "MULTIPLY", up, 0.95)), 1.6))
+        pools.node.name = "lobby_pools"
+        room = _math(nt, "ADD", _math(nt, "MULTIPLY", pools, 2.6), 0.16)
+        level = _math(nt, "MULTIPLY", level, _math(nt, "ADD", 1.0 - depth, _math(nt, "MULTIPLY", room, depth)))
+        # hot amber in the pools, ember red in the shadows between
+        tint = _mix_rgb(nt, _smooth(nt, pools, 0.0, 0.7), [light[0] * 0.9, light[1] * 0.55, light[2] * 0.6],
+                        [light[0], min(1.0, light[1] * 1.5), min(1.0, light[2] * 1.8)])
     em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = _rgb(light)
+    if isinstance(tint, tuple):
+        em.inputs["Color"].default_value = tint
+    else:
+        nt.links.new(tint, em.inputs["Color"])
     nt.links.new(_math(nt, "MULTIPLY", level, pane), em.inputs["Strength"])
     glass = principled(nt, (0.02, 0.02, 0.02), 0.05)
     add = nt.nodes.new("ShaderNodeAddShader")

@@ -1,7 +1,7 @@
 {
   "name": "lavender_hall",
   "extends": "poolrooms",
-  "description": "Lavender hall: a tall violet room with one very wide back arch, matched to the WAVE GEN emblem's purples.",
+  "description": "Lavender hall: a violet shrine to the sunset. A giant CRT stands before a banded sun in one very wide arch, dead centre, doubled in a long lamplit pool.",
   "tags": [
     "purple",
     "day",
@@ -9,29 +9,29 @@
   ],
   "palette": {
     "tile": [
-      0.9,
-      0.88,
-      0.98
+      0.8,
+      0.74,
+      0.95
     ],
     "floor_tile": [
-      0.82,
-      0.76,
-      0.96
+      0.5,
+      0.42,
+      0.8
     ],
     "plaster": [
-      0.76,
-      0.66,
-      0.92
+      0.5,
+      0.36,
+      0.82
     ],
     "ceiling": [
-      0.82,
-      0.74,
-      0.96
+      0.4,
+      0.28,
+      0.74
     ],
     "pool_tile": [
-      0.66,
-      0.6,
-      0.9
+      0.42,
+      0.34,
+      0.85
     ],
     "water": [
       0.8,
@@ -39,19 +39,39 @@
       1.0
     ],
     "water_absorb": [
-      0.55,
       0.5,
+      0.42,
       0.95
     ],
     "cool_light": [
-      0.86,
-      0.68,
+      0.66,
+      0.42,
       1.0
     ],
     "accent_light": [
-      0.75,
-      0.45,
+      0.8,
+      0.4,
       1.0
+    ],
+    "world": [
+      0.2,
+      0.12,
+      0.4
+    ],
+    "beige": [
+      0.8,
+      0.74,
+      0.9
+    ],
+    "desk": [
+      0.55,
+      0.46,
+      0.85
+    ],
+    "warm_light": [
+      1.0,
+      0.55,
+      0.6
     ]
   },
   "room": {
@@ -62,15 +82,145 @@
     "back_arches": [
       8.4
     ],
-    "wall_wainscot": 0.0
+    "wall_wainscot": 0.0,
+    "column": false,
+    "side_arches": [
+      2.8,
+      2.8,
+      2.8
+    ]
   },
   "post": {
     "pink_wash": {
-      "color": [
-        0.9,
-        0.7,
-        1.0
+      "strength": 0.0
+    },
+    "diffusion": 0.05
+  },
+  "camera": {
+    "location": [
+      0.0,
+      -1.4,
+      1.15
+    ],
+    "target": [
+      0.0,
+      12.0,
+      2.0
+    ],
+    "lens": 27.0,
+    "sweep": {
+      "amplitude": [
+        0.5,
+        0.0,
+        0.0
+      ],
+      "target_amplitude": [
+        0.0,
+        0.0,
+        0.1
       ]
+    }
+  },
+  "computer": {
+    "location": [
+      0.0,
+      20.0,
+      0.36
+    ],
+    "rotation_z": 0.0,
+    "scale": 4.2,
+    "keyboard": {
+      "enabled": false
+    },
+    "tilt": 0.0
+  },
+  "desk": {
+    "size": [
+      2.6,
+      2.4,
+      0.08
+    ],
+    "top": 0.36,
+    "center": [
+      0.0,
+      20.1
+    ]
+  },
+  "pool": {
+    "x": [
+      -3.6,
+      3.6
+    ],
+    "y": [
+      1.4,
+      17.6
+    ],
+    "notch": null,
+    "shimmer": 0.85,
+    "caustics": {
+      "strength": 0.15
+    }
+  },
+  "lights": {
+    "cove_power": 300.0,
+    "world_strength": 0.1,
+    "accent_power": 0.0,
+    "alcove_power": 120.0,
+    "alcove_fill": 80.0,
+    "sunset": {
+      "arch": 0,
+      "radius": 2.75,
+      "height": 2.75,
+      "strength": 1.35,
+      "top": [
+        1.0,
+        0.32,
+        0.34
+      ],
+      "bottom": [
+        0.62,
+        0.05,
+        0.9
+      ],
+      "power": 800.0,
+      "sky": [
+        [
+          0.03,
+          0.01,
+          0.16
+        ],
+        [
+          0.3,
+          0.04,
+          0.5
+        ]
+      ]
+    },
+    "pool_lamps": {
+      "power": 70.0,
+      "per_side": 5,
+      "colors": [
+        [
+          0.75,
+          0.35,
+          1.0
+        ]
+      ]
+    }
+  },
+  "render": {
+    "exposure": -0.3,
+    "look": "AgX - High Contrast",
+    "bloom": {
+      "threshold": 1.6,
+      "strength": 0.7,
+      "size": 0.85
+    }
+  },
+  "atmosphere": {
+    "haze_density": 0.002,
+    "steam": {
+      "density": 0.25
     }
   }
 }

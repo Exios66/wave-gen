@@ -25,31 +25,31 @@ rain_plaza
 
 ![catenary_nave](presets/catenary_nave.jpg)
 
-Catenary nave: Gaudi's poolroom. Hanging-chain arches, tree columns branching into the ceiling, a honeycomb floor, warm sandstone and teal tile, sun dappling through the canopy.
+Catenary nave: Gaudi's poolroom. Hanging-chain arches and branching tree columns in warm sandstone, over an emerald pool lit from within that ripples its light up the vaults.
 
 - Builds on `poolrooms` (lineage: catenary_nave -> poolrooms)
 - Tags: nature, biomimicry, day, warm, teal
-- Changes: palette (14), room (5), nature (4), post (1)
+- Changes: palette (18), room (5), nature (5), post (2), lights (7), pool (1), render (2)
 
 ## lavender_hall
 
 ![lavender_hall](presets/lavender_hall.jpg)
 
-Lavender hall: a tall violet room with one very wide back arch, matched to the WAVE GEN emblem's purples.
+Lavender hall: a violet shrine to the sunset. A giant CRT stands before a banded sun in one very wide arch, dead centre, doubled in a long lamplit pool.
 
 - Builds on `poolrooms` (lineage: lavender_hall -> poolrooms)
 - Tags: purple, day, tall
-- Changes: palette (9), room (4), post (1)
+- Changes: palette (13), room (6), post (2), camera (5), computer (5), desk (3), pool (5), lights (16), render (5), atmosphere (2)
 
 ## lotus_court
 
 ![lotus_court](presets/lotus_court.jpg)
 
-Lotus court: the dusk room as a water garden. Lily pads drift in clusters with pink blooms, ferns soften the edges, the floor is laid in honeycomb.
+Lotus court: a water garden after dark. Glowing pink lotuses drift on a teal pool lit from within, ferns soften the edges, the floor is laid in honeycomb.
 
 - Builds on `poolrooms_dusk` (lineage: lotus_court -> poolrooms_dusk -> poolrooms)
 - Tags: nature, dusk, pink, water-garden
-- Changes: palette (2), room (2), nature (7)
+- Changes: palette (11), room (2), nature (8), lights (6), atmosphere (1), render (1)
 
 ## lotus_court_doorway
 
@@ -65,11 +65,11 @@ Lotus court from the doorway: the same water garden seen from higher up, looking
 
 ![moonlit_conservatory](presets/moonlit_conservatory.jpg)
 
-Moonlit conservatory: the night room under an open canopy. Pale moonbeams slant through the leaves into the haze, palms stand in the dark, a few lilies on the water.
+Moonlit conservatory: the night room under an open canopy. Pale moonbeams slant through the leaves onto glowing blue water, steam drifts, amber lamps burn low in the alcoves.
 
 - Builds on `poolrooms_night` (lineage: moonlit_conservatory -> poolrooms_night -> poolrooms)
 - Tags: nature, night, blue, moon
-- Changes: palette (1), nature (9), atmosphere (1), room (1)
+- Changes: palette (9), nature (10), atmosphere (3), room (1), lights (8), render (1)
 
 ## moonlit_conservatory_doorway
 
@@ -85,11 +85,11 @@ Moonlit conservatory from the doorway: the same night room seen from higher up, 
 
 ![palm_solarium](presets/palm_solarium.jpg)
 
-Palm solarium: an ivory greenhouse. Sun shafts slant through a leaf canopy into the haze and dapple the walls and water; areca palms and ferns in planters, lily pads on sea-green water.
+Palm solarium: a sage-green greenhouse grown wild. Sun shafts slant through a leaf canopy and dapple the walls, palms and ferns crowd the terracotta edge, lilies float on emerald water.
 
 - Builds on `poolrooms` (lineage: palm_solarium -> poolrooms)
 - Tags: nature, day, green, sun
-- Changes: palette (9), nature (11), atmosphere (1), post (1), room (1)
+- Changes: palette (18), nature (11), atmosphere (1), post (2), room (1), lights (5), pool (1), render (2)
 
 ## palm_solarium_doorway
 
@@ -114,27 +114,27 @@ Faithful parallel of the reference clip: a cyan tiled poolroom with warm lit alc
 
 ![poolrooms_dusk](presets/poolrooms_dusk.jpg)
 
-The same room at golden hour: peach plaster, rose water, stronger warm alcoves and a slower, sweeter pad.
+The same room at sundown: a slitted synthwave sun sets in the middle alcove and lies mirrored in the pool, coral walls under a plum ceiling, and a slower, sweeter pad.
 
 - Builds on `poolrooms` (lineage: poolrooms_dusk -> poolrooms)
 - Tags: mood, dusk, warm, pink
-- Changes: palette (11), lights (2), render (1), audio (2)
+- Changes: palette (16), lights (15), render (5), audio (2), pool (2), atmosphere (2), post (2)
 
 ## poolrooms_night
 
 ![poolrooms_night](presets/poolrooms_night.jpg)
 
-After hours: the cove dimmed, a deep blue room lit by the alcove lamps, a magenta neon accent and the CRT glow.
+After hours: neon arches burn pink and cyan in a deep indigo room, lamps glow under the water and throw its ripples up the walls, and steam lifts off the pool.
 
 - Builds on `poolrooms` (lineage: poolrooms_night -> poolrooms)
 - Tags: mood, night, blue, neon
-- Changes: palette (10), lights (4), atmosphere (2), computer (1), render (4), audio (4), post (2), pool (2)
+- Changes: palette (15), lights (10), atmosphere (3), render (5), audio (4), post (2), pool (3)
 
 ## rain_plaza
 
 ![rain_plaza](presets/rain_plaza.jpg)
 
-Blue hour in a brutalist office courtyard, in rain: wet slab paving full of mirror puddles, a precast facade of warm and dark windows, an amber glass lobby under a cantilevered block, uplit trees and bollards.
+Blue hour in a brutalist office courtyard, in rain: a line of pink neon along the cantilever, amber light pooling down the lobby glass, and all of it mirrored in wet slab paving.
 
 - A root design: every value is its own
 - Tags: outdoor, rain, dusk, concrete, plaza
@@ -143,8 +143,8 @@ Blue hour in a brutalist office courtyard, in rain: wet slab paving full of mirr
 
 ![rose_natatorium](presets/rose_natatorium.jpg)
 
-Rose natatorium: blush plaster, cream tile, peach lamps and lilac water; the pink end of the reference's palette taken room-wide.
+Rose natatorium: a steaming bath in blush plaster, seen from the water. Lilac pool lit from below, warm lamps melting into the mist, the CRT waiting at the far side.
 
 - Builds on `poolrooms` (lineage: rose_natatorium -> poolrooms)
 - Tags: pink, day, warm
-- Changes: palette (10), post (1), room (1)
+- Changes: palette (14), post (2), room (1), camera (5), computer (4), desk (3), pool (3), lights (7), render (5), atmosphere (3)

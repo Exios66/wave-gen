@@ -51,6 +51,16 @@ def build(cfg: dict, bounds) -> None:
                    M.volume_haze("Haze", pal["haze"], at["haze_density"], at["haze_anisotropy"]))
         haze.visible_shadow = False
 
+    st, pool = at["steam"], cfg["pool"]
+    if st["density"] > 0 and cfg.get("kind") != "plaza":
+        z0 = pool["water_level"] + 0.01
+        e = 0.02
+        steam = box("Steam", (pool["x"][0] + e, pool["y"][0] + e, z0),
+                    (pool["x"][1] - e, pool["y"][1] - e, z0 + st["height"]), col,
+                    M.steam("Steam", pal["haze"], st["density"], z0, st["height"], st["scale"], st["drift"],
+                            loop_frame_count(cfg)))
+        steam.visible_shadow = False
+
     # dust motes: one shared mesh, many linked duplicates, driver-animated
     n = int(at["dust_count"])
     if n <= 0:
