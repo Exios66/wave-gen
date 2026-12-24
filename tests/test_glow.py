@@ -149,3 +149,18 @@ def test_a_sky_fills_the_sunset_alcove_behind_the_sun_and_nothing_else():
     assert cfg["lights"]["sunset"]["sky"]
     _build("lights.sunset.arch=1")
     assert "SunsetSky" not in bpy.data.objects
+
+
+@pytest.mark.parametrize("preset", ["rose_natatorium", "lavender_hall"])
+def test_a_computer_staged_across_the_room_stays_in_frame_all_loop(preset):
+    from bpy_extras.object_utils import world_to_camera_view
+    cfg = config.load(preset, ["atmosphere.dust_count=0"])
+    build_scene(cfg)
+    sc = bpy.context.scene
+    (x, y, z), half = cfg["computer"]["location"], 0.25 * cfg["computer"]["scale"]
+    for f in range(1, sc.frame_end + 1, 60):
+        sc.frame_set(f)
+        for a in (-half, half):
+            for b in (-half, half):
+                u = world_to_camera_view(sc, sc.camera, Vector((x + a, y + b, z + half))).x
+                assert 0.0 < u < 0.99, f"frame {f}"
