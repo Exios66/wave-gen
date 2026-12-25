@@ -86,6 +86,9 @@ def build(cfg: dict, bounds) -> None:
     em.inputs["Color"].default_value = (*pal["dust"], 1.0)
     nt.links.new(rng_map.outputs[0], em.inputs["Strength"])
     nt.links.new(em.outputs[0], out.inputs["Surface"])
+    # Seen, but never sampled as lights: drifting emitters reshuffle Cycles' light tree every frame, and
+    # with indirect samples clamped that makes the real lamps' brightness step between two frames.
+    mat.cycles.emission_sampling = "NONE"
     mesh.materials.append(mat)
 
     cam = cfg["camera"]["location"]

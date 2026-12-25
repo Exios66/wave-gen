@@ -919,3 +919,33 @@ def test_cove_spread_narrows_the_ceiling_light_off_the_side_walls():
     assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(70))
     build_scene(config.load("poolrooms", []))
     assert bpy.data.lights["CoveLight"].spread == pytest.approx(math.radians(180))
+
+
+def _emits(mat) -> bool:
+    for n in mat.node_tree.nodes if mat and mat.node_tree else ():
+        if n.type == "EMISSION":
+            return True
+        if n.type == "BSDF_PRINCIPLED" and (n.inputs["Emission Strength"].is_linked
+                                            or n.inputs["Emission Strength"].default_value > 0):
+            return True
+    return False
+
+
+def _moves(o) -> bool:
+    while o:
+        ad = o.animation_data
+        if ad and (ad.action or len(ad.drivers)):
+            return True
+        o = o.parent
+    return False
+
+
+@pytest.mark.parametrize("preset", ["poolrooms", "lotus_court", "moonlit_conservatory", "palm_solarium"])
+def test_nothing_that_drifts_and_glows_is_sampled_as_a_light(preset):
+    """A moving emitter reshuffles Cycles' light tree from frame to frame; with indirect samples clamped,
+    that steps the real lamps' brightness between two frames, however many samples are used."""
+    build_scene(config.load(preset, ["atmosphere.dust_count=6"]))
+    mats = {sl.material.name: sl.material for o in bpy.context.scene.objects if o.type == "MESH" and _moves(o)
+            for sl in o.material_slots if _emits(sl.material)}
+    assert "Dust" in mats
+    assert {n: m.cycles.emission_sampling for n, m in mats.items()} == dict.fromkeys(mats, "NONE")

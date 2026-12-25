@@ -472,6 +472,8 @@ def _lily_pads(cfg: dict) -> None:
         p = next(k for k in petal.node_tree.nodes if k.type == "BSDF_PRINCIPLED")
         p.inputs["Emission Color"].default_value = M._rgb(pal["lily_flower"])
         p.inputs["Emission Strength"].default_value = lp["glow"]
+    for m in (petal, heart):                      # they bob, so (like the dust) never sampled as lights
+        m.cycles.emission_sampling = "NONE"
     n = loop_frame_count(cfg)
     cyc = cycles_for(7.0, cfg["render"]["seconds"])
     z0 = pool["water_level"] + 0.002
